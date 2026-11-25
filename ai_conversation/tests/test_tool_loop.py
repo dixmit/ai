@@ -223,3 +223,18 @@ class TestToolLoop(AiConversationCommon):
         self.assertEqual(Conversation.search([])[:1], other)
         self._send(ScriptedClient([ScriptedClient.answer("ok")]), "Hi")
         self.assertEqual(Conversation.search([])[:1], self.conversation)
+
+    def test_provider_reasoning_is_stored_apart(self):
+        message = {
+            "role": "assistant",
+            "content": "<think>inline</think>Done",
+            "reasoning_content": "from provider",
+        }
+        client = ScriptedClient([{"message": message}])
+        result = self._send(client)
+        assistant = result["messages"][1]
+        self.assertEqual(assistant["content"], "Done")
+        self.assertEqual(assistant["thinking"], "from provider\n\ninline")
+        client = ScriptedClient([ScriptedClient.answer("Again")])
+        self._send(client, "More")
+        self.assertEqual(client.calls[0][2], {"role": "assistant", "content": "Done"})

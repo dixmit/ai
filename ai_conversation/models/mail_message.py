@@ -24,6 +24,10 @@ class MailMessage(models.Model):
         help="Raw content exchanged with the provider. The body is only its "
         "rendering for the chatter.",
     )
+    ai_thinking = fields.Text(
+        string="AI Thinking",
+        help="Reasoning of the model, kept apart from the answer.",
+    )
     ai_tool_calls = fields.Json(
         string="AI Tool Calls",
         help="Tool calls requested by an assistant message.",
@@ -44,6 +48,7 @@ class MailMessage(models.Model):
             "role": self.ai_role,
             "body": str(self.body or ""),
             "content": self.ai_content or "",
+            "thinking": self.ai_thinking or "",
             "tool_calls": self.ai_tool_calls or [],
             "tool_call_id": self.ai_tool_call_id or False,
             "tool_name": self.ai_tool_name or False,

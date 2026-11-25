@@ -35,3 +35,13 @@ class TestTour(HttpCase):
         conversation = conversation.search([("user_id", "=", self.user_ai.id)])
         self.assertEqual(conversation.name, "Alpha")
         self.assertFalse(conversation.active)
+
+    def test_thinking_tour(self):
+        url = "/odoo/action-ai_conversation.ai_conversation_discuss_act_client"
+        self.start_tour(url, "ai_conversation_thinking_tour", login="ai_user")
+        message = (
+            self.env["ai.conversation"]
+            .search([("user_id", "=", self.user_ai.id)])
+            ._ai_get_messages()[-1]
+        )
+        self.assertEqual(message.ai_thinking, "pondering")

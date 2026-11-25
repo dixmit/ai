@@ -1,6 +1,9 @@
 # Copyright 2026 Dixmit
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+from types import SimpleNamespace
+from unittest.mock import patch
+
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
 
@@ -130,3 +133,64 @@ class TestConversation(AiConversationCommon):
             }
         )
         self.assertEqual(conversation.res_name, "Linked partner")
+
+    def test_split_thinking(self):
+        split = self.env["ai.conversation"]._ai_split_thinking
+        self.assertEqual(split("Hello"), ("", "Hello"))
+        self.assertEqual(split(""), ("", ""))
+        self.assertEqual(split("<think>ponder</think>Answer"), ("ponder", "Answer"))
+        self.assertEqual(
+            split("<think>\nline 1\nline 2\n</think>\n\nAnswer"),
+            ("line 1\nline 2", "Answer"),
+        )
+        self.assertEqual(
+            split("<THINK>a</THINK>One<thinking>b</thinking> Two"),
+            ("a\n\nb", "One Two"),
+        )
+        # Truncated answer: everything after the tag is thinking
+        self.assertEqual(split("Hi<think>never ends"), ("never ends", "Hi"))
+        self.assertEqual(split("<think>only thinking</think>"), ("only thinking", ""))
+
+    def test_assistant_thinking_is_kept_apart(self):
+        message = self.conversation._ai_post(
+            "assistant", "<think>secret plan</think>The **answer**"
+        )
+        self.assertEqual(message.ai_content, "The **answer**")
+        self.assertEqual(message.ai_thinking, "secret plan")
+        self.assertNotIn("secret plan", str(message.body))
+        data = message._ai_to_dict()
+        self.assertEqual(data["thinking"], "secret plan")
+        self.assertNotIn("secret plan", data["body"])
+        # It is not sent again to the provider
+        history = self.conversation._ai_build_history()
+        self.assertEqual(
+            history[-1], {"role": "assistant", "content": "The **answer**"}
+        )
+
+    def test_reasoning_apart_is_joined(self):
+        message = self.conversation._ai_post(
+            "assistant", "<think>one</think>Answer", ai_thinking="two"
+        )
+        self.assertEqual(message.ai_thinking, "two\n\none")
+        message = self.conversation._ai_post("assistant", "Answer", ai_thinking="two")
+        self.assertEqual(message.ai_thinking, "two")
+        self.assertFalse(self.conversation._ai_post("assistant", "Answer").ai_thinking)
+
+    def test_user_text_is_not_split(self):
+        message = self.conversation._ai_post("user", "<think>mine</think>Hi")
+        self.assertEqual(message.ai_content, "<think>mine</think>Hi")
+        self.assertFalse(message.ai_thinking)
+
+    def test_markdown_only_for_assistant(self):
+        fake = SimpleNamespace(markdown=lambda text: text.replace("**x**", "<b>x</b>"))
+        with patch("odoo.addons.ai_tool.models.ai_tool.markdown", fake):
+            assistant = self.conversation._ai_post("assistant", "**x**")
+            user = self.conversation._ai_post("user", "**x**")
+        self.assertIn("<b>x</b>", str(assistant.body))
+        self.assertNotIn("<b>", str(user.body))
+
+    def test_without_markdown_library_text_is_plain(self):
+        with patch("odoo.addons.ai_tool.models.ai_tool.markdown", None):
+            message = self.conversation._ai_post("assistant", "line 1\nline 2")
+        self.assertIn("line 1", str(message.body))
+        self.assertIn("<br", str(message.body))

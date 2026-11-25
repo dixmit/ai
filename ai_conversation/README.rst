@@ -97,6 +97,13 @@ creates a context in *AI Conversations > Configuration > Contexts*:
 
 The model must have a chatter (inherit ``mail.thread``).
 
+Markdown
+--------
+
+The answers of the bots are shown as markdown if the optional Python
+package ``markdown`` is installed (the same one that ``ai_tool`` uses to
+post messages). Without it they are shown as plain text.
+
 Usage
 =====
 
@@ -111,9 +118,12 @@ the archive button to hide one. Conversations about a record are listed
 apart, with a link to the record.
 
 Tool calls requested by the bot are shown in the conversation and can be
-expanded to see their arguments and results. A conversation takes its
-title from its first message. *AI Conversations > Browse* lists them as
-regular records.
+expanded to see their arguments and results. The reasoning of the models
+(the text between ``<think>`` tags, or the reasoning that the provider
+returns apart) is hidden under a collapsed *Thinking* toggle and is
+never sent again to the provider. A conversation takes its title from
+its first message. *AI Conversations > Browse* lists them as regular
+records.
 
 Conversations about a record
 ----------------------------

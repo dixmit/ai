@@ -398,20 +398,21 @@ them.</p>
 <li><a class="reference internal" href="#permissions" id="toc-entry-2">Permissions</a></li>
 <li><a class="reference internal" href="#bots" id="toc-entry-3">Bots</a></li>
 <li><a class="reference internal" href="#contexts" id="toc-entry-4">Contexts</a></li>
+<li><a class="reference internal" href="#markdown" id="toc-entry-5">Markdown</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#usage" id="toc-entry-5">Usage</a><ul>
-<li><a class="reference internal" href="#general-conversations" id="toc-entry-6">General conversations</a></li>
-<li><a class="reference internal" href="#conversations-about-a-record" id="toc-entry-7">Conversations about a record</a></li>
-<li><a class="reference internal" href="#developers" id="toc-entry-8">Developers</a></li>
+<li><a class="reference internal" href="#usage" id="toc-entry-6">Usage</a><ul>
+<li><a class="reference internal" href="#general-conversations" id="toc-entry-7">General conversations</a></li>
+<li><a class="reference internal" href="#conversations-about-a-record" id="toc-entry-8">Conversations about a record</a></li>
+<li><a class="reference internal" href="#developers" id="toc-entry-9">Developers</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#known-issues-roadmap" id="toc-entry-9">Known issues / Roadmap</a></li>
-<li><a class="reference internal" href="#bug-tracker" id="toc-entry-10">Bug Tracker</a></li>
-<li><a class="reference internal" href="#credits" id="toc-entry-11">Credits</a><ul>
-<li><a class="reference internal" href="#authors" id="toc-entry-12">Authors</a></li>
-<li><a class="reference internal" href="#contributors" id="toc-entry-13">Contributors</a></li>
-<li><a class="reference internal" href="#maintainers" id="toc-entry-14">Maintainers</a></li>
+<li><a class="reference internal" href="#known-issues-roadmap" id="toc-entry-10">Known issues / Roadmap</a></li>
+<li><a class="reference internal" href="#bug-tracker" id="toc-entry-11">Bug Tracker</a></li>
+<li><a class="reference internal" href="#credits" id="toc-entry-12">Credits</a><ul>
+<li><a class="reference internal" href="#authors" id="toc-entry-13">Authors</a></li>
+<li><a class="reference internal" href="#contributors" id="toc-entry-14">Contributors</a></li>
+<li><a class="reference internal" href="#maintainers" id="toc-entry-15">Maintainers</a></li>
 </ul>
 </li>
 </ul>
@@ -458,11 +459,17 @@ records that they can read.</li>
 </ul>
 <p>The model must have a chatter (inherit <tt class="docutils literal">mail.thread</tt>).</p>
 </div>
+<div class="section" id="markdown">
+<h3><a class="toc-backref" href="#toc-entry-5">Markdown</a></h3>
+<p>The answers of the bots are shown as markdown if the optional Python
+package <tt class="docutils literal">markdown</tt> is installed (the same one that <tt class="docutils literal">ai_tool</tt> uses to
+post messages). Without it they are shown as plain text.</p>
+</div>
 </div>
 <div class="section" id="usage">
-<h2><a class="toc-backref" href="#toc-entry-5">Usage</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-6">Usage</a></h2>
 <div class="section" id="general-conversations">
-<h3><a class="toc-backref" href="#toc-entry-6">General conversations</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-7">General conversations</a></h3>
 <p>Open <em>AI Conversations</em>. Like in Discuss, the sidebar lists your
 conversations, the most recent first, and the chat of the selected one
 is shown next to it. Use the <em>+</em> button to start a new conversation
@@ -470,12 +477,15 @@ is shown next to it. Use the <em>+</em> button to start a new conversation
 the archive button to hide one. Conversations about a record are listed
 apart, with a link to the record.</p>
 <p>Tool calls requested by the bot are shown in the conversation and can be
-expanded to see their arguments and results. A conversation takes its
-title from its first message. <em>AI Conversations &gt; Browse</em> lists them as
-regular records.</p>
+expanded to see their arguments and results. The reasoning of the models
+(the text between <tt class="docutils literal">&lt;think&gt;</tt> tags, or the reasoning that the provider
+returns apart) is hidden under a collapsed <em>Thinking</em> toggle and is
+never sent again to the provider. A conversation takes its title from
+its first message. <em>AI Conversations &gt; Browse</em> lists them as regular
+records.</p>
 </div>
 <div class="section" id="conversations-about-a-record">
-<h3><a class="toc-backref" href="#toc-entry-7">Conversations about a record</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-8">Conversations about a record</a></h3>
 <p>On a record of a model with a context, an <em>AI</em> button appears in the
 topbar of the chatter. It opens a dialog with the same sidebar,
 restricted to your conversations about that record: resume the last one,
@@ -484,14 +494,14 @@ the AI on every turn, as you can read it, and it is never stored in the
 conversation.</p>
 </div>
 <div class="section" id="developers">
-<h3><a class="toc-backref" href="#toc-entry-8">Developers</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-9">Developers</a></h3>
 <p>Models can extend <tt class="docutils literal">_ai_conversation_get_context(context)</tt> of
 <tt class="docutils literal">mail.thread</tt> to add data to the context. The method runs as the
 current user: do not use <tt class="docutils literal">sudo</tt>.</p>
 </div>
 </div>
 <div class="section" id="known-issues-roadmap">
-<h2><a class="toc-backref" href="#toc-entry-9">Known issues / Roadmap</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-10">Known issues / Roadmap</a></h2>
 <ul class="simple">
 <li>Streaming of the answers. The chat is ready for it, but the clients of
 <tt class="docutils literal">ai_connection</tt> return the complete answer.</li>
@@ -507,7 +517,7 @@ administrators.</li>
 </ul>
 </div>
 <div class="section" id="bug-tracker">
-<h2><a class="toc-backref" href="#toc-entry-10">Bug Tracker</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-11">Bug Tracker</a></h2>
 <p>Bugs are tracked on <a class="reference external" href="https://github.com/OCA/ai/issues">GitHub Issues</a>.
 In case of trouble, please check there if your issue has already been reported.
 If you spotted it first, help us to smash it by providing a detailed and welcomed
@@ -515,15 +525,15 @@ If you spotted it first, help us to smash it by providing a detailed and welcome
 <p>Do not contact contributors directly about support or help with technical issues.</p>
 </div>
 <div class="section" id="credits">
-<h2><a class="toc-backref" href="#toc-entry-11">Credits</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-12">Credits</a></h2>
 <div class="section" id="authors">
-<h3><a class="toc-backref" href="#toc-entry-12">Authors</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-13">Authors</a></h3>
 <ul class="simple">
 <li>Dixmit</li>
 </ul>
 </div>
 <div class="section" id="contributors">
-<h3><a class="toc-backref" href="#toc-entry-13">Contributors</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-14">Contributors</a></h3>
 <ul class="simple">
 <li><a class="reference external" href="https://www.dixmit.com">Dixmit</a><ul>
 <li>Enric Tobella</li>
@@ -532,7 +542,7 @@ If you spotted it first, help us to smash it by providing a detailed and welcome
 </ul>
 </div>
 <div class="section" id="maintainers">
-<h3><a class="toc-backref" href="#toc-entry-14">Maintainers</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-15">Maintainers</a></h3>
 <p>This module is maintained by the OCA.</p>
 <a class="reference external image-reference" href="https://odoo-community.org">
 <img alt="Odoo Community Association" src="https://odoo-community.org/logo.png" />

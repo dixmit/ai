@@ -30,3 +30,9 @@ a context in *AI Conversations > Configuration > Contexts*:
   that they can read.
 
 The model must have a chatter (inherit `mail.thread`).
+
+## Markdown
+
+The answers of the bots are shown as markdown if the optional Python package
+`markdown` is installed (the same one that `ai_tool` uses to post messages).
+Without it they are shown as plain text.

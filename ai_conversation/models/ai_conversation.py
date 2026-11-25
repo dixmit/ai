@@ -3,6 +3,7 @@
 
 import json
 import logging
+import re
 import textwrap
 
 from markupsafe import Markup
@@ -21,7 +22,14 @@ AI_MESSAGE_FIELDS = {
     "ai_tool_name",
     "ai_is_error",
     "ai_usage",
+    "ai_thinking",
 }
+
+# Reasoning models put their chain of thought in the content between tags. An
+# unclosed tag (truncated answer) is thinking until the end.
+THINKING_RE = re.compile(
+    r"<(think|thinking)>(.*?)(?:</\1>|\Z)", re.DOTALL | re.IGNORECASE
+)
 
 
 class AiConversation(models.Model):
@@ -89,6 +97,18 @@ class AiConversation(models.Model):
     def _get_message_create_valid_field_names(self):
         return super()._get_message_create_valid_field_names() | AI_MESSAGE_FIELDS
 
+    @api.model
+    def _ai_split_thinking(self, content):
+        """Separate the thinking of the model from its answer.
+
+        :return: tuple ``(thinking, answer)``
+        """
+        content = content or ""
+        thinking = "\n\n".join(
+            part.strip() for _tag, part in THINKING_RE.findall(content) if part.strip()
+        )
+        return thinking, THINKING_RE.sub("", content).strip()
+
     def _ai_render_body(self, role, content):
         """HTML rendering of a message, so the standard chatter shows it."""
         if not content:
@@ -125,6 +145,16 @@ class AiConversation(models.Model):
                 "subtype_xmlid": "ai_conversation.mt_ai_tool",
             }
         else:
+            if role == "assistant":
+                # Only the answer is stored as content: the thinking is kept
+                # apart, shown collapsed, and never sent again to the provider
+                thinking, content = self._ai_split_thinking(content)
+                values["ai_thinking"] = (
+                    "\n\n".join(
+                        part for part in (values.get("ai_thinking"), thinking) if part
+                    )
+                    or False
+                )
             body = self._ai_render_body(role, content)
             extra = {
                 "message_type": "comment" if role != "error" else "notification",
@@ -287,6 +317,10 @@ class AiConversation(models.Model):
                         message.get("content") or "",
                         ai_tool_calls=message.get("tool_calls") or False,
                         ai_usage=usage or False,
+                        # Some providers return the reasoning apart
+                        ai_thinking=message.get("reasoning_content")
+                        or message.get("reasoning")
+                        or False,
                     ).ids
                 )
             elif message["role"] == "tool":

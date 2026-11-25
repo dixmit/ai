@@ -63,6 +63,34 @@ registry.category("web_tour.tours").add("ai_conversation_chatter_tour", {
     ],
 });
 
+registry.category("web_tour.tours").add("ai_conversation_thinking_tour", {
+    steps: () => [
+        {
+            content: "Start a conversation",
+            trigger: ".o_ai_conversation_new:enabled",
+            run: "click",
+        },
+        ...send(".o_ai_conversation_discuss", "<think>pondering</think>Hello", "Hello"),
+        {
+            content: "The thinking is behind a toggle",
+            trigger: ".o_ai_conversation_thinking button:contains('Thinking')",
+        },
+        {
+            content: "The thinking is collapsed",
+            trigger: ".o_ai_conversation_thinking:not(:has(pre))",
+        },
+        {
+            content: "Expand the thinking",
+            trigger: ".o_ai_conversation_thinking button",
+            run: "click",
+        },
+        {
+            content: "The thinking is displayed",
+            trigger: ".o_ai_conversation_thinking_text:contains('pondering')",
+        },
+    ],
+});
+
 registry.category("web_tour.tours").add("ai_conversation_app_tour", {
     steps: () => [
         {

@@ -16,6 +16,30 @@
             >
                 <div class="small opacity-75" t-out="props.message.author_name" />
                 <div
+                    t-if="props.message.thinking"
+                    class="o_ai_conversation_thinking mb-1"
+                >
+                    <button
+                        type="button"
+                        class="btn btn-link btn-sm text-muted p-0"
+                        t-att-aria-expanded="state.thinking"
+                        t-on-click="toggleThinking"
+                    >
+                        <i
+                        class="fa"
+                        t-att-class="state.thinking ? 'fa-chevron-down' : 'fa-chevron-right'"
+                        role="img"
+                        aria-hidden="true"
+                    />
+                        Thinking
+                    </button>
+                    <pre
+                        t-if="state.thinking"
+                        class="o_ai_conversation_pre o_ai_conversation_thinking_text small text-muted fst-italic mb-0"
+                        t-out="props.message.thinking"
+                    />
+                </div>
+                <div
                     t-if="props.message.body"
                     class="o_ai_conversation_body"
                     t-out="renderBody()"

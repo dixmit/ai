@@ -7,8 +7,10 @@ several), the search box to find one, and the archive button to hide one.
 Conversations about a record are listed apart, with a link to the record.
 
 Tool calls requested by the bot are shown in the conversation and can be
-expanded to see their arguments and results. A conversation takes its title
-from its first message. *AI Conversations > Browse* lists them as regular
+expanded to see their arguments and results. The reasoning of the models
+(the text between `<think>` tags, or the reasoning that the provider returns
+apart) is hidden under a collapsed *Thinking* toggle and is never sent again to
+the provider. A conversation takes its title from its first message. *AI Conversations > Browse* lists them as regular
 records.
 
 ## Conversations about a record
