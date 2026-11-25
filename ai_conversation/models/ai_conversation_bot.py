@@ -19,6 +19,15 @@ class AiConversationBot(models.Model):
         ondelete="restrict",
         help="Provider and model used by this bot.",
     )
+    group_ids = fields.Many2many(
+        "res.groups",
+        "ai_conversation_bot_group_rel",
+        "bot_id",
+        "group_id",
+        string="Allowed Groups",
+        help="Only the users of these groups can use the bot. "
+        "Leave it empty to let every AI user use it.",
+    )
     system_prompt = fields.Text()
     tool_ids = fields.Many2many(
         "ai.tool",

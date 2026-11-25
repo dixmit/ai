@@ -39,6 +39,15 @@ class AiConversationContext(models.Model):
     )
     active = fields.Boolean(default=True)
     company_id = fields.Many2one("res.company")
+    group_ids = fields.Many2many(
+        "res.groups",
+        "ai_conversation_context_group_rel",
+        "context_id",
+        "group_id",
+        string="Allowed Groups",
+        help="Only the users of these groups can use the context. "
+        "Leave it empty to let every AI user use it.",
+    )
     bot_id = fields.Many2one(
         "ai.conversation.bot",
         required=True,

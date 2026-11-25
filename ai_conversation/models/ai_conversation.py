@@ -88,9 +88,22 @@ class AiConversation(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         # Nobody follows a conversation: the replies must not notify anyone
-        return super(
+        conversations = super(
             AiConversation, self.with_context(mail_create_nosubscribe=True)
         ).create(vals_list)
+        conversations._ai_check_bot_access()
+        return conversations
+
+    def write(self, vals):
+        result = super().write(vals)
+        if "bot_id" in vals:
+            self._ai_check_bot_access()
+        return result
+
+    def _ai_check_bot_access(self):
+        # Constraints run as superuser: check it as the current user. The groups
+        # of the bot are enforced by its record rules.
+        self.bot_id.check_access("read")
 
     # Message helpers
 
