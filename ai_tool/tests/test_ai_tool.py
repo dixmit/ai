@@ -47,3 +47,16 @@ class TestAiTool(TransactionCase):
         tool.kind = "record"
         with self.assertRaises(ValueError):
             tool._execute_tool(message="Hello World", record=self.partner)
+
+    def test_tools_work_for_regular_users(self):
+        user = self.env["res.users"].create(
+            {
+                "name": "Regular User",
+                "login": "regular_tool_user",
+                "email": "regular_tool_user@example.com",
+            }
+        )
+        tool = self.env.ref("ai_tool.current_date").with_user(user)
+        with freeze_time("2024-01-01"):
+            self.assertEqual(tool._execute_tool()["date"], "2024-01-01")
+        self.assertEqual(tool._get_tool_definition()["inputSchema"]["type"], "object")
