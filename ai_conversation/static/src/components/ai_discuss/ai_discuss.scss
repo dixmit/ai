@@ -1,0 +1,21 @@
+.o_ai_conversation_sidebar {
+    flex: 0 0 280px;
+    width: 280px;
+    min-height: 0;
+}
+
+.o_ai_conversation_main {
+    min-height: 0;
+}
+
+.o_ai_conversation_item {
+    cursor: pointer;
+
+    &:hover {
+        background-color: var(--bs-gray-100);
+    }
+
+    &.o_ai_conversation_item_active {
+        background-color: var(--bs-gray-200);
+    }
+}

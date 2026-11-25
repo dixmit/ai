@@ -18,6 +18,7 @@ export class AiChat extends Component {
     static components = {AiMessage};
     static props = {
         conversationId: Number,
+        onMessagesChanged: {type: Function, optional: true},
     };
 
     setup() {
@@ -116,6 +117,9 @@ export class AiChat extends Component {
             this.state.messages = this.state.messages
                 .filter((message) => message.id !== temporary.id)
                 .concat(result.messages);
+            if (this.props.onMessagesChanged) {
+                await this.props.onMessagesChanged();
+            }
         } catch (error) {
             // The server rolled the message back: let the user try again
             this.state.messages = this.state.messages.filter(

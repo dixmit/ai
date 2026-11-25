@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-name="ai_conversation.AiDiscuss">
+        <div class="o_ai_conversation_discuss d-flex h-100 bg-view">
+            <div class="o_ai_conversation_sidebar d-flex flex-column border-end">
+                <div class="d-flex align-items-center gap-2 p-2">
+                    <h5 class="flex-grow-1 mb-0">Conversations</h5>
+                    <select
+                        t-if="!isRecordMode() and state.bots.length > 1"
+                        class="o_ai_conversation_bot_select form-select form-select-sm w-auto"
+                        t-model="state.botId"
+                        aria-label="Bot"
+                    >
+                        <option
+                            t-foreach="state.bots"
+                            t-as="bot"
+                            t-key="bot.id"
+                            t-att-value="bot.id"
+                            t-out="bot.name"
+                        />
+                    </select>
+                    <button
+                        type="button"
+                        class="o_ai_conversation_new btn btn-primary btn-sm"
+                        title="New conversation"
+                        aria-label="New conversation"
+                        t-att-disabled="!canCreate()"
+                        t-on-click="onNew"
+                    >
+                        <i class="fa fa-plus" role="img" aria-hidden="true" />
+                    </button>
+                </div>
+                <div class="px-2 pb-2">
+                    <input
+                        type="search"
+                        class="o_ai_conversation_search form-control form-control-sm"
+                        placeholder="Search conversations…"
+                        aria-label="Search conversations"
+                        t-model="state.search"
+                    />
+                </div>
+                <div class="o_ai_conversation_items flex-grow-1 overflow-auto">
+                    <t t-foreach="groups()" t-as="group" t-key="group.key">
+                        <div
+                            t-if="group.label"
+                            class="px-3 pt-2 pb-1 text-muted small text-uppercase"
+                            t-out="group.label"
+                        />
+                        <div
+                            t-foreach="group.items"
+                            t-as="conversation"
+                            t-key="conversation.id"
+                            class="o_ai_conversation_item d-flex align-items-center gap-2 px-3 py-2"
+                            t-att-class="{'o_ai_conversation_item_active': conversation.id === state.activeId}"
+                            role="button"
+                            t-on-click="() => this.select(conversation)"
+                        >
+                            <div class="flex-grow-1 min-w-0">
+                                <div
+                                    class="o_ai_conversation_item_name text-truncate fw-bold"
+                                    t-out="conversation.name"
+                                />
+                                <div class="text-muted small text-truncate">
+                                    <a
+                                    t-if="!isRecordMode() and conversation.res_model"
+                                    href="#"
+                                    t-on-click.prevent="(ev) => this.openRecord(ev, conversation)"
+                                    t-out="conversation.res_name"
+                                />
+                                    <span t-else="" t-out="conversation.bot_id[1]" />
+                                    ·
+                                    <span t-out="formatDate(conversation)" />
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                class="o_ai_conversation_archive btn btn-link btn-sm text-muted"
+                                title="Archive"
+                                aria-label="Archive"
+                                t-on-click="(ev) => this.onArchive(ev, conversation)"
+                            >
+                                <i
+                                    class="fa fa-archive"
+                                    role="img"
+                                    aria-hidden="true"
+                                />
+                            </button>
+                        </div>
+                    </t>
+                    <div
+                        t-if="state.ready and !groups().length"
+                        class="text-muted text-center p-3"
+                    >
+                        No conversations.
+                    </div>
+                </div>
+            </div>
+            <div class="o_ai_conversation_main flex-grow-1 min-w-0">
+                <AiChat
+                    t-if="state.activeId"
+                    t-key="state.activeId"
+                    conversationId="state.activeId"
+                    onMessagesChanged.bind="loadConversations"
+                />
+                <div
+                    t-elif="state.ready"
+                    class="d-flex flex-column align-items-center justify-content-center h-100 text-muted gap-2"
+                >
+                    <i class="fa fa-comments fa-3x" role="img" aria-hidden="true" />
+                    <span>Select a conversation or start a new one.</span>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>
