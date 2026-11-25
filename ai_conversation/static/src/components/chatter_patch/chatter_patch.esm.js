@@ -33,8 +33,9 @@ patch(Chatter.prototype, {
             [[thread.id]]
         );
         this.aiDialog.add(AiConversationDialog, {
+            resModel: thread.model,
+            resId: thread.id,
             conversationId: result.conversation_id,
-            title: result.name,
         });
     },
 });

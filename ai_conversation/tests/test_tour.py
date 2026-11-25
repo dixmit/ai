@@ -24,7 +24,14 @@ class TestTour(HttpCase):
         conversation = self.env["ai.conversation"].search(
             [("res_model", "=", "res.partner"), ("res_id", "=", self.partner.id)]
         )
+        self.assertEqual(len(conversation), 2)
         self.assertEqual(conversation.user_id, self.user_ai)
-        self.assertEqual(
-            conversation._ai_get_messages().mapped("ai_role"), ["user", "assistant"]
-        )
+        self.assertEqual(sorted(conversation.mapped("name")), ["Hello", "Second"])
+
+    def test_app_tour(self):
+        url = "/odoo/action-ai_conversation.ai_conversation_discuss_act_client"
+        self.start_tour(url, "ai_conversation_app_tour", login="ai_user")
+        conversation = self.env["ai.conversation"].with_context(active_test=False)
+        conversation = conversation.search([("user_id", "=", self.user_ai.id)])
+        self.assertEqual(conversation.name, "Alpha")
+        self.assertFalse(conversation.active)

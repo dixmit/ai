@@ -103,19 +103,26 @@ Usage
 General conversations
 ---------------------
 
-Go to *AI Conversations > New Conversation*, choose a bot and write your
-messages. Tool calls requested by the bot are shown in the conversation
-and can be expanded to see their arguments and results. Browse your
-previous conversations in *AI Conversations > Conversations* and use
-*Open Chat* to continue them.
+Open *AI Conversations*. Like in Discuss, the sidebar lists your
+conversations, the most recent first, and the chat of the selected one
+is shown next to it. Use the *+* button to start a new conversation
+(choosing the bot if there are several), the search box to find one, and
+the archive button to hide one. Conversations about a record are listed
+apart, with a link to the record.
+
+Tool calls requested by the bot are shown in the conversation and can be
+expanded to see their arguments and results. A conversation takes its
+title from its first message. *AI Conversations > Browse* lists them as
+regular records.
 
 Conversations about a record
 ----------------------------
 
 On a record of a model with a context, an *AI* button appears in the
-topbar of the chatter. It opens (or resumes) your conversation about
-that record in a dialog. The data of the record is sent to the AI on
-every turn, as you can read it, and it is never stored in the
+topbar of the chatter. It opens a dialog with the same sidebar,
+restricted to your conversations about that record: resume the last one,
+switch to another, or start a new one. The data of the record is sent to
+the AI on every turn, as you can read it, and it is never stored in the
 conversation.
 
 Developers

@@ -1,30 +1,114 @@
 import {registry} from "@web/core/registry";
 
-registry.category("web_tour.tours").add("ai_conversation_chatter_tour", {
-    steps: () => [
+const DIALOG = ".o_ai_conversation_dialog";
+
+function send(container, text, answer) {
+    return [
         {
-            content: "Open the AI conversation from the chatter",
-            trigger: ".o_ai_conversation_chatter_button",
-            run: "click",
-        },
-        {
-            content: "Write a message",
-            trigger: ".o_ai_conversation_dialog textarea",
-            run: "edit Hello",
+            content: `Write ${text}`,
+            trigger: `${container} textarea`,
+            run: `edit ${text}`,
         },
         {
             content: "Send it",
-            trigger: ".o_ai_conversation_dialog button:contains('Send'):enabled",
+            trigger: `${container} button:contains('Send'):enabled`,
             run: "click",
         },
         {
-            content: "The answer of the bot is displayed",
-            trigger:
-                ".o_ai_conversation_dialog .o_ai_conversation_body:contains('This is a demo response to the prompt: Hello')",
+            content: `The answer of the bot to ${text} is displayed`,
+            trigger: `${container} .o_ai_conversation_body:contains('This is a demo response to the prompt: ${answer}')`,
         },
+    ];
+}
+
+registry.category("web_tour.tours").add("ai_conversation_chatter_tour", {
+    steps: () => [
+        {
+            content: "Open the AI conversations from the chatter",
+            trigger: ".o_ai_conversation_chatter_button",
+            run: "click",
+        },
+        ...send(DIALOG, "Hello", "Hello"),
         {
             content: "The message of the user is displayed too",
-            trigger: ".o_ai_conversation_dialog .text-bg-primary:contains('Hello')",
+            trigger: `${DIALOG} .text-bg-primary:contains('Hello')`,
+        },
+        {
+            content: "The conversation is titled with its first message",
+            trigger: `${DIALOG} .o_ai_conversation_item_name:contains('Hello')`,
+        },
+        {
+            content: "Start another conversation about the record",
+            trigger: `${DIALOG} .o_ai_conversation_new`,
+            run: "click",
+        },
+        {
+            content: "The new conversation is empty",
+            trigger: `${DIALOG} .o_ai_conversation_chat:contains('Start the conversation')`,
+        },
+        ...send(DIALOG, "Second", "Second"),
+        {
+            content: "Open the first conversation again",
+            trigger: `${DIALOG} .o_ai_conversation_item:has(.o_ai_conversation_item_name:contains('Hello'))`,
+            run: "click",
+        },
+        {
+            content: "Its messages are displayed",
+            trigger: `${DIALOG} .o_ai_conversation_body:contains('prompt: Hello')`,
+        },
+        {
+            content: "The messages of the other conversation are not",
+            trigger: `${DIALOG}:not(:has(.o_ai_conversation_body:contains('prompt: Second')))`,
+        },
+    ],
+});
+
+registry.category("web_tour.tours").add("ai_conversation_app_tour", {
+    steps: () => [
+        {
+            content: "Start a conversation",
+            trigger: ".o_ai_conversation_new:enabled",
+            run: "click",
+        },
+        ...send(".o_ai_conversation_discuss", "Alpha", "Alpha"),
+        {
+            content: "The conversation is in the sidebar",
+            trigger: ".o_ai_conversation_item_name:contains('Alpha')",
+        },
+        {
+            content: "Search for something else",
+            trigger: ".o_ai_conversation_search",
+            run: "edit zzz",
+        },
+        {
+            content: "No conversation matches",
+            trigger: ".o_ai_conversation_items:contains('No conversations')",
+        },
+        {
+            content: "The conversation is hidden",
+            trigger: ".o_ai_conversation_items:not(:has(.o_ai_conversation_item))",
+        },
+        {
+            content: "Clear the search",
+            trigger: ".o_ai_conversation_search",
+            run: "clear",
+        },
+        {
+            content: "The conversation is back",
+            trigger: ".o_ai_conversation_item_name:contains('Alpha')",
+        },
+        {
+            content: "Archive it",
+            trigger: ".o_ai_conversation_archive",
+            run: "click",
+        },
+        {
+            content: "There are no conversations left",
+            trigger: ".o_ai_conversation_items:contains('No conversations')",
+        },
+        {
+            content: "The sidebar is empty",
+            trigger: ".o_ai_conversation_items:not(:has(.o_ai_conversation_item))",
         },
     ],
 });

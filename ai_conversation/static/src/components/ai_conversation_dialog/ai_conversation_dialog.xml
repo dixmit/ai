@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <templates xml:space="preserve">
     <t t-name="ai_conversation.AiConversationDialog">
-        <Dialog size="'lg'" title="props.title or 'AI Conversation'" footer="false">
+        <Dialog size="'xl'" title="'AI Conversations'" footer="false">
             <div class="o_ai_conversation_dialog">
-                <AiChat conversationId="props.conversationId" />
+                <AiDiscuss
+                    resModel="props.resModel"
+                    resId="props.resId"
+                    conversationId="props.conversationId"
+                />
             </div>
         </Dialog>
     </t>

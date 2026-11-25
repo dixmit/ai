@@ -10,15 +10,15 @@
         sequence="80"
     />
     <menuitem
-        id="ai_conversation_new_menu"
-        name="New Conversation"
+        id="ai_conversation_discuss_menu"
+        name="Conversations"
         parent="ai_conversation_menu_root"
-        action="ai_conversation_new_act_client"
+        action="ai_conversation_discuss_act_client"
         sequence="5"
     />
     <menuitem
         id="ai_conversation_menu"
-        name="Conversations"
+        name="Browse"
         parent="ai_conversation_menu_root"
         action="ai_conversation_act_window"
         sequence="10"
