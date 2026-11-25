@@ -30,4 +30,12 @@
         action="ai_conversation_bot_act_window"
         sequence="10"
     />
+    <menuitem
+        id="ai_conversation_context_menu"
+        name="Contexts"
+        parent="ai_conversation_menu_configuration"
+        action="ai_conversation_context_act_window"
+        groups="base.group_system"
+        sequence="20"
+    />
 </odoo>

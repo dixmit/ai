@@ -1,0 +1,138 @@
+# Copyright 2026 Dixmit
+# License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
+
+from unittest.mock import patch
+
+from odoo.exceptions import AccessError, UserError
+from odoo.tests import tagged
+
+from .common import AiConversationCommon, ScriptedClient
+
+TEMPLATE = "About {record_name} for {user_name}:\n{record_data}"
+
+
+@tagged("post_install", "-at_install")
+class TestContext(AiConversationCommon):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        model = cls.env["ir.model"]._get("res.partner")
+        fields_ = cls.env["ir.model.fields"].search(
+            [("model_id", "=", model.id), ("name", "in", ["name", "city", "street"])]
+        )
+        cls.context = cls.env["ai.conversation.context"].create(
+            {
+                "model_id": model.id,
+                "bot_id": cls.bot.id,
+                "field_ids": [(6, 0, fields_.ids)],
+                "prompt_template": TEMPLATE,
+            }
+        )
+        cls.partner = cls.env["res.partner"].create(
+            {"name": "Acme", "city": "Girona", "street": "Main street"}
+        )
+        # city is only readable by system users
+        city = cls.env["res.partner"]._fields["city"]
+        patcher = patch.object(city, "groups", "base.group_system")
+        patcher.start()
+        cls.addClassCleanup(patcher.stop)
+
+    def test_enabled_models(self):
+        context = self.env["ai.conversation.context"].with_user(self.user_ai)
+        self.assertEqual(context.get_enabled_models(), ["res.partner"])
+        self.context.active = False
+        self.assertFalse(context.get_enabled_models())
+
+    def test_context_hides_fields_without_access(self):
+        partner = self.partner.with_user(self.user_ai)
+        data = partner._ai_conversation_get_context(
+            self.context.with_user(self.user_ai)
+        )
+        self.assertEqual(data, {"name": "Acme", "street": "Main street"})
+        admin_data = self.partner._ai_conversation_get_context(self.context)
+        self.assertEqual(admin_data["city"], "Girona")
+
+    def test_prompt_rendering(self):
+        partner = self.partner.with_user(self.user_ai)
+        prompt = self.context.with_user(self.user_ai)._render_prompt(partner)
+        self.assertIn("About Acme for AI User", prompt)
+        self.assertIn('"street": "Main street"', prompt)
+        self.assertNotIn("Girona", prompt)
+
+    def test_prompt_does_not_evaluate_anything(self):
+        self.context.prompt_template = "{record_name.__class__} {other} {record_name}"
+        prompt = self.context._render_prompt(self.partner)
+        self.assertEqual(prompt, "{record_name.__class__} {other} Acme")
+
+    def test_open_conversation_creates_and_reuses(self):
+        partner = self.partner.with_user(self.user_ai)
+        result = partner.action_open_ai_conversation()
+        conversation = self.env["ai.conversation"].browse(result["conversation_id"])
+        self.assertEqual(conversation.user_id, self.user_ai)
+        self.assertEqual(conversation.bot_id, self.bot)
+        self.assertEqual(
+            (conversation.res_model, conversation.res_id),
+            ("res.partner", self.partner.id),
+        )
+        self.assertEqual(partner.action_open_ai_conversation(), result)
+        other = self.partner.with_user(self.user_manager).action_open_ai_conversation()
+        self.assertNotEqual(other["conversation_id"], result["conversation_id"])
+
+    def test_open_conversation_without_context(self):
+        self.context.active = False
+        with self.assertRaises(UserError):
+            self.partner.with_user(self.user_ai).action_open_ai_conversation()
+
+    def test_open_conversation_domain(self):
+        self.context.domain = "[('name', '=', 'Other')]"
+        with self.assertRaises(UserError):
+            self.partner.with_user(self.user_ai).action_open_ai_conversation()
+
+    def test_open_conversation_requires_read_access(self):
+        self.env["ir.rule"].create(
+            {
+                "name": "Hide Acme",
+                "model_id": self.env["ir.model"]._get("res.partner").id,
+                "domain_force": "[('name', '!=', 'Acme')]",
+                "groups": [(6, 0, self.env.ref("base.group_user").ids)],
+            }
+        )
+        with self.assertRaises(AccessError):
+            self.partner.with_user(self.user_ai).action_open_ai_conversation()
+
+    def test_only_one_active_context_per_model(self):
+        with self.assertRaises(UserError):
+            self.context.copy()
+
+    def test_only_system_changes_contexts(self):
+        with self.assertRaises(AccessError):
+            self.context.with_user(self.user_manager).write({"prompt_template": "x"})
+
+    def test_turn_sends_the_context_as_the_user(self):
+        conversation = (
+            self.env["ai.conversation"]
+            .with_user(self.user_ai)
+            .create(
+                {
+                    "bot_id": self.bot.id,
+                    "res_model": "res.partner",
+                    "res_id": self.partner.id,
+                }
+            )
+        )
+        self.bot.system_prompt = "Base prompt"
+        client = ScriptedClient([ScriptedClient.answer("ok")])
+        with patch.object(
+            type(self.env["ai.connection"]),
+            "_get_client_demo",
+            lambda connection, tools: client,
+        ):
+            conversation.action_send_message("Hi")
+        system = client.calls[0][0]
+        self.assertEqual(system["role"], "system")
+        self.assertIn("Base prompt", system["content"])
+        self.assertIn("About Acme", system["content"])
+        self.assertNotIn("Girona", system["content"])
+        # The context is rebuilt on every turn, never stored
+        stored = "".join(conversation.sudo()._ai_get_messages().mapped("ai_content"))
+        self.assertNotIn("About Acme", stored)

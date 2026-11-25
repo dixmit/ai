@@ -4,3 +4,5 @@
 from . import ai_conversation_bot
 from . import mail_message
 from . import ai_conversation
+from . import ai_conversation_context
+from . import mail_thread

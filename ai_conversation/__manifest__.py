@@ -19,6 +19,7 @@
         "data/mail_message_subtype.xml",
         "views/ai_conversation_views.xml",
         "views/ai_conversation_bot_views.xml",
+        "views/ai_conversation_context_views.xml",
         "views/menus.xml",
     ],
     "demo": [],

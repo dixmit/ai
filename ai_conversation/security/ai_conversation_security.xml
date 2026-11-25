@@ -35,6 +35,14 @@
         >['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
     </record>
 
+    <record id="ai_conversation_context_company_rule" model="ir.rule">
+        <field name="name">AI Conversation Context: multi-company</field>
+        <field name="model_id" ref="model_ai_conversation_context" />
+        <field
+            name="domain_force"
+        >['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+    </record>
+
     <record id="ai_conversation_company_rule" model="ir.rule">
         <field name="name">AI Conversation: multi-company</field>
         <field name="model_id" ref="model_ai_conversation" />

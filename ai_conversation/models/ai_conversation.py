@@ -164,8 +164,19 @@ class AiConversation(models.Model):
         return record or None
 
     def _ai_get_system_prompt(self):
+        """System prompt of the bot plus the context of the record.
+
+        It is built on each turn as the current user and never stored, so the
+        data is always up to date and never exceeds what the user can read.
+        """
         self.ensure_one()
-        return self.bot_id.system_prompt or ""
+        parts = [self.bot_id.system_prompt or ""]
+        record = self._ai_get_target_record()
+        if record:
+            context = self.env["ai.conversation.context"]._get_for_record(record)
+            if context:
+                parts.append(context._render_prompt(record))
+        return "\n\n".join(part for part in parts if part)
 
     def _ai_get_messages(self):
         return self.env["mail.message"].search(
