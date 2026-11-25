@@ -377,22 +377,131 @@ ul.auto-toc {
 <p><a class="reference external image-reference" href="https://odoo-community.org/page/development-status"><img alt="Beta" src="https://img.shields.io/badge/maturity-Beta-yellow.png" /></a> <a class="reference external image-reference" href="http://www.gnu.org/licenses/agpl-3.0-standalone.html"><img alt="License: AGPL-3" src="https://img.shields.io/badge/license-AGPL--3-blue.png" /></a> <a class="reference external image-reference" href="https://github.com/OCA/ai/tree/19.0/ai_conversation"><img alt="OCA/ai" src="https://img.shields.io/badge/github-OCA%2Fai-lightgray.png?logo=github" /></a> <a class="reference external image-reference" href="https://translation.odoo-community.org/projects/ai-19-0/ai-19-0-ai_conversation"><img alt="Translate me on Weblate" src="https://img.shields.io/badge/weblate-Translate%20me-F47D42.png" /></a> <a class="reference external image-reference" href="https://runboat.odoo-community.org/builds?repo=OCA/ai&amp;target_branch=19.0"><img alt="Try me on Runboat" src="https://img.shields.io/badge/runboat-Try%20me-875A7B.png" /></a></p>
 <p>Generic framework to hold AI conversations in Odoo, standalone or from
 the chatter of any record, with tool calling.</p>
-<p>It reuses the providers of <tt class="docutils literal">ai_connection</tt> and the tools of
-<tt class="docutils literal">ai_tool</tt>.</p>
+<ul class="simple">
+<li><strong>Bots</strong> define the assistant: connection (provider and model, from
+<tt class="docutils literal">ai_connection</tt>), system prompt, allowed tools (from <tt class="docutils literal">ai_tool</tt>)
+and the limit of tool iterations.</li>
+<li><strong>Conversations</strong> store the messages of the user and of the bot as
+messages of the conversation (<tt class="docutils literal">mail.thread</tt>), so the standard
+chatter can render them. Tool calls and tool results are stored too.</li>
+<li><strong>Contextual conversations</strong> can be opened from any record whose model
+has a context configured. The AI only receives the data that the
+current user is allowed to read.</li>
+</ul>
+<p>The providers, the tools and the tool-calling loop are the ones of
+<tt class="docutils literal">ai_connection</tt> and <tt class="docutils literal">ai_tool</tt>: this module does not implement any of
+them.</p>
 <p><strong>Table of contents</strong></p>
 <div class="contents local topic" id="contents">
 <ul class="simple">
-<li><a class="reference internal" href="#bug-tracker" id="toc-entry-1">Bug Tracker</a></li>
-<li><a class="reference internal" href="#credits" id="toc-entry-2">Credits</a><ul>
-<li><a class="reference internal" href="#authors" id="toc-entry-3">Authors</a></li>
-<li><a class="reference internal" href="#contributors" id="toc-entry-4">Contributors</a></li>
-<li><a class="reference internal" href="#maintainers" id="toc-entry-5">Maintainers</a></li>
+<li><a class="reference internal" href="#configuration" id="toc-entry-1">Configuration</a><ul>
+<li><a class="reference internal" href="#permissions" id="toc-entry-2">Permissions</a></li>
+<li><a class="reference internal" href="#bots" id="toc-entry-3">Bots</a></li>
+<li><a class="reference internal" href="#contexts" id="toc-entry-4">Contexts</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#usage" id="toc-entry-5">Usage</a><ul>
+<li><a class="reference internal" href="#general-conversations" id="toc-entry-6">General conversations</a></li>
+<li><a class="reference internal" href="#conversations-about-a-record" id="toc-entry-7">Conversations about a record</a></li>
+<li><a class="reference internal" href="#developers" id="toc-entry-8">Developers</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#known-issues-roadmap" id="toc-entry-9">Known issues / Roadmap</a></li>
+<li><a class="reference internal" href="#bug-tracker" id="toc-entry-10">Bug Tracker</a></li>
+<li><a class="reference internal" href="#credits" id="toc-entry-11">Credits</a><ul>
+<li><a class="reference internal" href="#authors" id="toc-entry-12">Authors</a></li>
+<li><a class="reference internal" href="#contributors" id="toc-entry-13">Contributors</a></li>
+<li><a class="reference internal" href="#maintainers" id="toc-entry-14">Maintainers</a></li>
 </ul>
 </li>
 </ul>
 </div>
+<div class="section" id="configuration">
+<h2><a class="toc-backref" href="#toc-entry-1">Configuration</a></h2>
+<div class="section" id="permissions">
+<h3><a class="toc-backref" href="#toc-entry-2">Permissions</a></h3>
+<p>Add the users to the group <em>AI Conversations / AI User</em> to let them use
+the conversations, or <em>AI Manager</em> to let them see the conversations of
+everybody. Users only see their own conversations.</p>
+</div>
+<div class="section" id="bots">
+<h3><a class="toc-backref" href="#toc-entry-3">Bots</a></h3>
+<ol class="arabic simple">
+<li>Install a module that implements a provider for <tt class="docutils literal">ai_connection</tt> and
+create its connection (the API keys are only visible to system
+administrators).</li>
+<li>Go to <em>AI Conversations &gt; Configuration &gt; Bots</em> and create a bot:<ul>
+<li>the connection to use,</li>
+<li>an optional system prompt,</li>
+<li>the tools it can call. Tools are executed as the user who talks to
+the bot, never with more rights,</li>
+<li>the maximum of tool iterations, to avoid endless tool-calling
+loops,</li>
+<li>how the history is truncated before being sent: complete, last
+messages or an approximate token budget.</li>
+</ul>
+</li>
+</ol>
+</div>
+<div class="section" id="contexts">
+<h3><a class="toc-backref" href="#toc-entry-4">Contexts</a></h3>
+<p>To let users talk with the AI from a record, a system administrator
+creates a context in <em>AI Conversations &gt; Configuration &gt; Contexts</em>:</p>
+<ul class="simple">
+<li>the model, and an optional domain that the records must match,</li>
+<li>the bot to use,</li>
+<li>the prompt template. The placeholders <tt class="docutils literal">{record_name}</tt>,
+<tt class="docutils literal">{record_data}</tt> and <tt class="docutils literal">{user_name}</tt> are replaced by plain text,
+nothing else is evaluated,</li>
+<li>the fields to expose. A user only sends to the AI the fields and the
+records that they can read.</li>
+</ul>
+<p>The model must have a chatter (inherit <tt class="docutils literal">mail.thread</tt>).</p>
+</div>
+</div>
+<div class="section" id="usage">
+<h2><a class="toc-backref" href="#toc-entry-5">Usage</a></h2>
+<div class="section" id="general-conversations">
+<h3><a class="toc-backref" href="#toc-entry-6">General conversations</a></h3>
+<p>Go to <em>AI Conversations &gt; New Conversation</em>, choose a bot and write your
+messages. Tool calls requested by the bot are shown in the conversation
+and can be expanded to see their arguments and results. Browse your
+previous conversations in <em>AI Conversations &gt; Conversations</em> and use
+<em>Open Chat</em> to continue them.</p>
+</div>
+<div class="section" id="conversations-about-a-record">
+<h3><a class="toc-backref" href="#toc-entry-7">Conversations about a record</a></h3>
+<p>On a record of a model with a context, an <em>AI</em> button appears in the
+topbar of the chatter. It opens (or resumes) your conversation about
+that record in a dialog. The data of the record is sent to the AI on
+every turn, as you can read it, and it is never stored in the
+conversation.</p>
+</div>
+<div class="section" id="developers">
+<h3><a class="toc-backref" href="#toc-entry-8">Developers</a></h3>
+<p>Models can extend <tt class="docutils literal">_ai_conversation_get_context(context)</tt> of
+<tt class="docutils literal">mail.thread</tt> to add data to the context. The method runs as the
+current user: do not use <tt class="docutils literal">sudo</tt>.</p>
+</div>
+</div>
+<div class="section" id="known-issues-roadmap">
+<h2><a class="toc-backref" href="#toc-entry-9">Known issues / Roadmap</a></h2>
+<ul class="simple">
+<li>Streaming of the answers. The chat is ready for it, but the clients of
+<tt class="docutils literal">ai_connection</tt> return the complete answer.</li>
+<li>Open the conversation in a side panel, besides the form of the record.</li>
+<li>Attachments in the conversation.</li>
+<li>Store the usage (tokens) per conversation and set limits per bot or
+user.</li>
+<li>Choose the allowed tools per user group, and validate the arguments of
+the tools against their schema before running them.</li>
+<li>Let AI Managers configure contexts. Choosing models and fields
+requires reading <tt class="docutils literal">ir.model</tt>, which is only allowed for system
+administrators.</li>
+</ul>
+</div>
 <div class="section" id="bug-tracker">
-<h2><a class="toc-backref" href="#toc-entry-1">Bug Tracker</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-10">Bug Tracker</a></h2>
 <p>Bugs are tracked on <a class="reference external" href="https://github.com/OCA/ai/issues">GitHub Issues</a>.
 In case of trouble, please check there if your issue has already been reported.
 If you spotted it first, help us to smash it by providing a detailed and welcomed
@@ -400,15 +509,15 @@ If you spotted it first, help us to smash it by providing a detailed and welcome
 <p>Do not contact contributors directly about support or help with technical issues.</p>
 </div>
 <div class="section" id="credits">
-<h2><a class="toc-backref" href="#toc-entry-2">Credits</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-11">Credits</a></h2>
 <div class="section" id="authors">
-<h3><a class="toc-backref" href="#toc-entry-3">Authors</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-12">Authors</a></h3>
 <ul class="simple">
 <li>Dixmit</li>
 </ul>
 </div>
 <div class="section" id="contributors">
-<h3><a class="toc-backref" href="#toc-entry-4">Contributors</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-13">Contributors</a></h3>
 <ul class="simple">
 <li><a class="reference external" href="https://www.dixmit.com">Dixmit</a><ul>
 <li>Enric Tobella</li>
@@ -417,7 +526,7 @@ If you spotted it first, help us to smash it by providing a detailed and welcome
 </ul>
 </div>
 <div class="section" id="maintainers">
-<h3><a class="toc-backref" href="#toc-entry-5">Maintainers</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-14">Maintainers</a></h3>
 <p>This module is maintained by the OCA.</p>
 <a class="reference external image-reference" href="https://odoo-community.org">
 <img alt="Odoo Community Association" src="https://odoo-community.org/logo.png" />

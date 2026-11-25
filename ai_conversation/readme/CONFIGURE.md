@@ -1,0 +1,32 @@
+## Permissions
+
+Add the users to the group *AI Conversations / AI User* to let them use the
+conversations, or *AI Manager* to let them see the conversations of everybody.
+Users only see their own conversations.
+
+## Bots
+
+1. Install a module that implements a provider for `ai_connection` and create
+   its connection (the API keys are only visible to system administrators).
+2. Go to *AI Conversations > Configuration > Bots* and create a bot:
+   - the connection to use,
+   - an optional system prompt,
+   - the tools it can call. Tools are executed as the user who talks to the
+     bot, never with more rights,
+   - the maximum of tool iterations, to avoid endless tool-calling loops,
+   - how the history is truncated before being sent: complete, last messages
+     or an approximate token budget.
+
+## Contexts
+
+To let users talk with the AI from a record, a system administrator creates
+a context in *AI Conversations > Configuration > Contexts*:
+
+- the model, and an optional domain that the records must match,
+- the bot to use,
+- the prompt template. The placeholders `{record_name}`, `{record_data}` and
+  `{user_name}` are replaced by plain text, nothing else is evaluated,
+- the fields to expose. A user only sends to the AI the fields and the records
+  that they can read.
+
+The model must have a chatter (inherit `mail.thread`).

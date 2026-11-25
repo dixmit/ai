@@ -35,13 +35,110 @@ AI Conversation
 Generic framework to hold AI conversations in Odoo, standalone or from
 the chatter of any record, with tool calling.
 
-It reuses the providers of ``ai_connection`` and the tools of
-``ai_tool``.
+- **Bots** define the assistant: connection (provider and model, from
+  ``ai_connection``), system prompt, allowed tools (from ``ai_tool``)
+  and the limit of tool iterations.
+- **Conversations** store the messages of the user and of the bot as
+  messages of the conversation (``mail.thread``), so the standard
+  chatter can render them. Tool calls and tool results are stored too.
+- **Contextual conversations** can be opened from any record whose model
+  has a context configured. The AI only receives the data that the
+  current user is allowed to read.
+
+The providers, the tools and the tool-calling loop are the ones of
+``ai_connection`` and ``ai_tool``: this module does not implement any of
+them.
 
 **Table of contents**
 
 .. contents::
    :local:
+
+Configuration
+=============
+
+Permissions
+-----------
+
+Add the users to the group *AI Conversations / AI User* to let them use
+the conversations, or *AI Manager* to let them see the conversations of
+everybody. Users only see their own conversations.
+
+Bots
+----
+
+1. Install a module that implements a provider for ``ai_connection`` and
+   create its connection (the API keys are only visible to system
+   administrators).
+2. Go to *AI Conversations > Configuration > Bots* and create a bot:
+
+   - the connection to use,
+   - an optional system prompt,
+   - the tools it can call. Tools are executed as the user who talks to
+     the bot, never with more rights,
+   - the maximum of tool iterations, to avoid endless tool-calling
+     loops,
+   - how the history is truncated before being sent: complete, last
+     messages or an approximate token budget.
+
+Contexts
+--------
+
+To let users talk with the AI from a record, a system administrator
+creates a context in *AI Conversations > Configuration > Contexts*:
+
+- the model, and an optional domain that the records must match,
+- the bot to use,
+- the prompt template. The placeholders ``{record_name}``,
+  ``{record_data}`` and ``{user_name}`` are replaced by plain text,
+  nothing else is evaluated,
+- the fields to expose. A user only sends to the AI the fields and the
+  records that they can read.
+
+The model must have a chatter (inherit ``mail.thread``).
+
+Usage
+=====
+
+General conversations
+---------------------
+
+Go to *AI Conversations > New Conversation*, choose a bot and write your
+messages. Tool calls requested by the bot are shown in the conversation
+and can be expanded to see their arguments and results. Browse your
+previous conversations in *AI Conversations > Conversations* and use
+*Open Chat* to continue them.
+
+Conversations about a record
+----------------------------
+
+On a record of a model with a context, an *AI* button appears in the
+topbar of the chatter. It opens (or resumes) your conversation about
+that record in a dialog. The data of the record is sent to the AI on
+every turn, as you can read it, and it is never stored in the
+conversation.
+
+Developers
+----------
+
+Models can extend ``_ai_conversation_get_context(context)`` of
+``mail.thread`` to add data to the context. The method runs as the
+current user: do not use ``sudo``.
+
+Known issues / Roadmap
+======================
+
+- Streaming of the answers. The chat is ready for it, but the clients of
+  ``ai_connection`` return the complete answer.
+- Open the conversation in a side panel, besides the form of the record.
+- Attachments in the conversation.
+- Store the usage (tokens) per conversation and set limits per bot or
+  user.
+- Choose the allowed tools per user group, and validate the arguments of
+  the tools against their schema before running them.
+- Let AI Managers configure contexts. Choosing models and fields
+  requires reading ``ir.model``, which is only allowed for system
+  administrators.
 
 Bug Tracker
 ===========
