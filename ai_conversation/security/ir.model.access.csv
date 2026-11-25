@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_ai_conversation_bot_user,ai.conversation.bot user,model_ai_conversation_bot,group_ai_conversation_user,1,0,0,0
+access_ai_conversation_bot_manager,ai.conversation.bot manager,model_ai_conversation_bot,group_ai_conversation_manager,1,1,1,1
