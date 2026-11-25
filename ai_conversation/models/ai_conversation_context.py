@@ -15,8 +15,18 @@ class AiConversationContext(models.Model):
     _name = "ai.conversation.context"
     _description = "AI Conversation Context"
     _check_company_auto = True
-    _order = "model_id, id"
+    _order = "model, sequence, id"
 
+    name = fields.Char(
+        required=True,
+        help="Name shown to the users when they can choose between several "
+        "contexts for a record.",
+    )
+    sequence = fields.Integer(
+        default=10,
+        help="When several contexts apply to a record, the first one is used "
+        "by default.",
+    )
     model_id = fields.Many2one(
         "ir.model",
         required=True,
@@ -54,23 +64,6 @@ class AiConversationContext(models.Model):
         help="Only the records matching this domain can open a conversation.",
     )
 
-    @api.constrains("model_id", "company_id", "active")
-    def _check_unique_context(self):
-        for context in self.filtered("active"):
-            duplicated = self.with_context(active_test=True).search_count(
-                [
-                    ("id", "!=", context.id),
-                    ("model_id", "=", context.model_id.id),
-                    ("company_id", "=", context.company_id.id),
-                ]
-            )
-            if duplicated:
-                raise UserError(
-                    self.env._(
-                        "There is already an active context for this model and company."
-                    )
-                )
-
     @api.constrains("field_ids", "model_id")
     def _check_field_model(self):
         for context in self:
@@ -84,20 +77,37 @@ class AiConversationContext(models.Model):
         """Models with a context for the current user (and companies)."""
         return sorted(model for (model,) in self._read_group([], groupby=["model"]))
 
+    @api.onchange("model_id")
+    def _onchange_model_id(self):
+        if not self.name:
+            self.name = self.model_id.name
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if not vals.get("name") and vals.get("model_id"):
+                model = self.env["ir.model"].sudo().browse(vals["model_id"])
+                vals["name"] = model.name
+        return super().create(vals_list)
+
+    @api.model
+    def _get_all_for_record(self, record):
+        """Contexts applying to the record, in order of preference.
+
+        Sorted by sequence, the ones of the current company first.
+        """
+        contexts = self.search([("model", "=", record._name)]).sorted(
+            lambda c: (c.company_id != self.env.company, c.sequence, c.id)
+        )
+        # As the current user: it cannot filter on data it cannot read
+        return contexts.filtered(
+            lambda c: record.filtered_domain(safe_eval(c.domain or "[]"))
+        )
+
     @api.model
     def _get_for_record(self, record):
-        """Context applying to the record, or an empty recordset.
-
-        Contexts of the current company win over the generic ones.
-        """
-        contexts = self.search([("model", "=", record._name)])
-        contexts = contexts.sorted(lambda c: (c.company_id != self.env.company, c.id))
-        for context in contexts:
-            # As the current user: it cannot filter on data it cannot read
-            domain = safe_eval(context.domain or "[]")
-            if record.filtered_domain(domain):
-                return context
-        return self.browse()
+        """Context used by default for the record, or an empty recordset."""
+        return self._get_all_for_record(record)[:1]
 
     def _get_field_names(self):
         self.ensure_one()

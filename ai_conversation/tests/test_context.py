@@ -111,9 +111,44 @@ class TestContext(AiConversationCommon):
         with self.assertRaises(AccessError):
             self.partner.with_user(self.user_ai).action_open_ai_conversation()
 
-    def test_only_one_active_context_per_model(self):
-        with self.assertRaises(UserError):
-            self.context.copy()
+    def test_several_contexts_per_model(self):
+        other_bot = self.bot.copy({"name": "Other Bot"})
+        other = self.context.copy({"bot_id": other_bot.id, "name": "Second"})
+        Context = self.env["ai.conversation.context"]
+        self.assertEqual(
+            Context._get_all_for_record(self.partner), self.context | other
+        )
+        self.assertEqual(Context._get_for_record(self.partner), self.context)
+        # The sequence decides which one is used by default
+        other.sequence = self.context.sequence - 1
+        self.assertEqual(
+            Context._get_all_for_record(self.partner), other | self.context
+        )
+        self.assertEqual(Context._get_for_record(self.partner), other)
+
+    def test_contexts_filtered_by_domain(self):
+        other = self.context.copy({"domain": "[('name', '=', 'Nobody')]"})
+        Context = self.env["ai.conversation.context"]
+        self.assertEqual(Context._get_all_for_record(self.partner), self.context)
+        other.domain = "[('name', '=', 'Acme')]"
+        self.assertEqual(
+            Context._get_all_for_record(self.partner), self.context | other
+        )
+
+    def test_current_company_contexts_come_first(self):
+        company = self.env["res.company"].create({"name": "Other Company"})
+        generic = self.context
+        specific = self.context.copy({"company_id": self.env.company.id})
+        foreign = self.context.copy({"company_id": company.id, "sequence": 1})
+        Context = self.env["ai.conversation.context"].with_user(self.user_ai)
+        found = Context._get_all_for_record(self.partner.with_user(self.user_ai))
+        self.assertEqual(found[0], specific)
+        # The ones of other companies are not even visible
+        self.assertNotIn(foreign, found)
+        self.assertIn(generic, found)
+
+    def test_name_defaults_to_the_model(self):
+        self.assertEqual(self.context.name, "Contact")
 
     def test_only_system_changes_contexts(self):
         with self.assertRaises(AccessError):

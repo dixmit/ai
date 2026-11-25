@@ -9,6 +9,7 @@
                 <sheet>
                     <group>
                         <group>
+                            <field name="name" />
                             <field name="model_id" options="{'no_create': True}" />
                             <field name="active" />
                             <field name="bot_id" />
@@ -43,6 +44,8 @@
         <field name="model">ai.conversation.context</field>
         <field name="arch" type="xml">
             <list>
+                <field name="sequence" widget="handle" />
+                <field name="name" />
                 <field name="model" />
                 <field name="bot_id" />
                 <field name="company_id" groups="base.group_multi_company" />
