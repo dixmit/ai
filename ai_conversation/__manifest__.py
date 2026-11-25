@@ -26,6 +26,9 @@
         "web.assets_backend": [
             "ai_conversation/static/src/**/*",
         ],
+        "web.assets_tests": [
+            "ai_conversation/static/tests/tours/**/*",
+        ],
     },
     "demo": [],
 }

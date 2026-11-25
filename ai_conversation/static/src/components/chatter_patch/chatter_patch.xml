@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-inherit="mail.Chatter" t-inherit-mode="extension">
+        <xpath expr="//span[hasclass('o-mail-Chatter-topbarGrow')]" position="before">
+            <button
+                t-if="showAiConversationButton()"
+                class="o_ai_conversation_chatter_button btn btn-secondary text-nowrap ms-1"
+                t-att-class="{'my-2': !props.compactHeight}"
+                t-on-click="onClickAiConversation"
+            >
+                <i class="fa fa-magic" role="img" aria-hidden="true" />
+                AI
+            </button>
+        </xpath>
+    </t>
+</templates>

@@ -16,3 +16,7 @@
 .o_ai_conversation_streaming .o_ai_conversation_body::after {
     content: "▍";
 }
+
+.o_ai_conversation_dialog {
+    height: 60vh;
+}
