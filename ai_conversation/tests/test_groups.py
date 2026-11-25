@@ -107,3 +107,22 @@ class TestGroups(AiConversationCommon):
     def test_users_cannot_change_groups(self):
         with self.assertRaises(AccessError):
             self.bot.with_user(self.user_sales).group_ids = self.group_sales
+
+    def test_context_of_a_forbidden_bot_is_not_offered(self):
+        self.restricted_context.group_ids = False
+        partner = self.env["res.partner"].create({"name": "Acme"})
+        Context = self.env["ai.conversation.context"].with_user(self.user_ai)
+        # The context is for everybody, but its bot is not
+        self.assertEqual(Context.get_enabled_models(), [])
+        with self.assertRaises(UserError):
+            partner.with_user(self.user_ai).action_open_ai_conversation()
+        self.assertEqual(
+            partner.with_user(self.user_sales).get_ai_conversation_options(),
+            [
+                {
+                    "context_id": self.restricted_context.id,
+                    "name": self.restricted_context.name,
+                    "bot_name": "Sales Bot",
+                }
+            ],
+        )

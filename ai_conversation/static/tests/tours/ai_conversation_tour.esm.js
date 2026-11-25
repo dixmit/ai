@@ -63,6 +63,35 @@ registry.category("web_tour.tours").add("ai_conversation_chatter_tour", {
     ],
 });
 
+registry.category("web_tour.tours").add("ai_conversation_choice_tour", {
+    steps: () => [
+        {
+            content: "Open the AI conversations from the chatter",
+            trigger: ".o_ai_conversation_chatter_button",
+            run: "click",
+        },
+        {
+            content: "Choose how to start a new conversation",
+            trigger: `${DIALOG} .o_ai_conversation_new`,
+            run: "click",
+        },
+        {
+            content: "Start it with the specialist",
+            trigger: ".o-dropdown--menu .o-dropdown-item:contains('Specialist')",
+            run: "click",
+        },
+        {
+            content: "The new conversation is the active one, with the chosen bot",
+            trigger: `${DIALOG} .o_ai_conversation_item_active:contains('Specialist Bot')`,
+        },
+        ...send(DIALOG, "Hi", "Hi"),
+        {
+            content: "The conversation is titled and keeps its bot",
+            trigger: `${DIALOG} .o_ai_conversation_item_active:contains('Hi'):contains('Specialist Bot')`,
+        },
+    ],
+});
+
 registry.category("web_tour.tours").add("ai_conversation_thinking_tour", {
     steps: () => [
         {

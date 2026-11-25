@@ -61,6 +61,11 @@ class AiConversation(models.Model):
         ondelete="restrict",
     )
     active = fields.Boolean(default=True)
+    context_id = fields.Many2one(
+        "ai.conversation.context",
+        ondelete="set null",
+        help="Context chosen to start the conversation about a record.",
+    )
     last_message_date = fields.Datetime(default=fields.Datetime.now, readonly=True)
     res_model = fields.Char(string="Related Model", index=True)
     res_id = fields.Many2oneReference(
@@ -219,7 +224,9 @@ class AiConversation(models.Model):
         parts = [self.bot_id.system_prompt or ""]
         record = self._ai_get_target_record()
         if record:
-            context = self.env["ai.conversation.context"]._get_for_record(record)
+            contexts = self.env["ai.conversation.context"]._get_all_for_record(record)
+            # The context chosen by the user, as long as it still applies
+            context = self.context_id if self.context_id in contexts else contexts[:1]
             if context:
                 parts.append(context._render_prompt(record))
         return "\n\n".join(part for part in parts if part)

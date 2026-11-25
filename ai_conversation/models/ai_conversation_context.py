@@ -84,7 +84,10 @@ class AiConversationContext(models.Model):
     @api.model
     def get_enabled_models(self):
         """Models with a context for the current user (and companies)."""
-        return sorted(model for (model,) in self._read_group([], groupby=["model"]))
+        # "any" applies the rules of the bots too: contexts of bots that the
+        # user cannot use are not offered
+        domain = [("bot_id", "any", [])]
+        return sorted(model for (model,) in self._read_group(domain, groupby=["model"]))
 
     @api.onchange("model_id")
     def _onchange_model_id(self):
@@ -105,9 +108,9 @@ class AiConversationContext(models.Model):
 
         Sorted by sequence, the ones of the current company first.
         """
-        contexts = self.search([("model", "=", record._name)]).sorted(
-            lambda c: (c.company_id != self.env.company, c.sequence, c.id)
-        )
+        contexts = self.search(
+            [("model", "=", record._name), ("bot_id", "any", [])]
+        ).sorted(lambda c: (c.company_id != self.env.company, c.sequence, c.id))
         # As the current user: it cannot filter on data it cannot read
         return contexts.filtered(
             lambda c: record.filtered_domain(safe_eval(c.domain or "[]"))

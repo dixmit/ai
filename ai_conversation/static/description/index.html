@@ -439,7 +439,11 @@ the bot, never with more rights,</li>
 <li>the maximum of tool iterations, to avoid endless tool-calling
 loops,</li>
 <li>how the history is truncated before being sent: complete, last
-messages or an approximate token budget.</li>
+messages or an approximate token budget,</li>
+<li>the allowed groups. Leave it empty to let every AI user use the
+bot, otherwise only the users of those groups (or of the groups
+that imply them) can see it and use it. AI managers see all the
+bots.</li>
 </ul>
 </li>
 </ol>
@@ -449,14 +453,20 @@ messages or an approximate token budget.</li>
 <p>To let users talk with the AI from a record, a system administrator
 creates a context in <em>AI Conversations &gt; Configuration &gt; Contexts</em>:</p>
 <ul class="simple">
-<li>the model, and an optional domain that the records must match,</li>
+<li>a name, the model, and an optional domain that the records must match,</li>
 <li>the bot to use,</li>
+<li>the allowed groups, with the same meaning as in the bots. A context is
+only offered if the user can also use its bot,</li>
 <li>the prompt template. The placeholders <tt class="docutils literal">{record_name}</tt>,
 <tt class="docutils literal">{record_data}</tt> and <tt class="docutils literal">{user_name}</tt> are replaced by plain text,
 nothing else is evaluated,</li>
 <li>the fields to expose. A user only sends to the AI the fields and the
 records that they can read.</li>
 </ul>
+<p>A model can have several contexts, for example with another bot or
+prompt depending on the domain. The user chooses which one to use to
+start each conversation; the first one that applies to the record (by
+sequence, the ones of the current company first) is used by default.</p>
 <p>The model must have a chatter (inherit <tt class="docutils literal">mail.thread</tt>).</p>
 </div>
 <div class="section" id="markdown">
@@ -489,9 +499,10 @@ records.</p>
 <p>On a record of a model with a context, an <em>AI</em> button appears in the
 topbar of the chatter. It opens a dialog with the same sidebar,
 restricted to your conversations about that record: resume the last one,
-switch to another, or start a new one. The data of the record is sent to
-the AI on every turn, as you can read it, and it is never stored in the
-conversation.</p>
+switch to another, or start a new one. If several bots can talk about
+the record, the <em>+</em> button lets you choose which one to start the
+conversation with. The data of the record is sent to the AI on every
+turn, as you can read it, and it is never stored in the conversation.</p>
 </div>
 <div class="section" id="developers">
 <h3><a class="toc-backref" href="#toc-entry-9">Developers</a></h3>

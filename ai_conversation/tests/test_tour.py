@@ -64,3 +64,17 @@ class TestTour(HttpCase):
             lambda connection, tools: client,
         ):
             self.start_tour(url, "ai_conversation_tool_tour", login="ai_user")
+
+    def test_choice_tour(self):
+        bot = self.bot.copy({"name": "Specialist Bot"})
+        model = self.env["ir.model"]._get("res.partner")
+        specialist = self.env["ai.conversation.context"].create(
+            {"name": "Specialist", "model_id": model.id, "bot_id": bot.id}
+        )
+        url = f"/odoo/action-base.action_partner_form/{self.partner.id}"
+        self.start_tour(url, "ai_conversation_choice_tour", login="ai_user")
+        conversation = self.env["ai.conversation"].search(
+            [("context_id", "=", specialist.id)]
+        )
+        self.assertEqual(conversation.bot_id, bot)
+        self.assertEqual(conversation.user_id, self.user_ai)

@@ -79,7 +79,11 @@ Bots
    - the maximum of tool iterations, to avoid endless tool-calling
      loops,
    - how the history is truncated before being sent: complete, last
-     messages or an approximate token budget.
+     messages or an approximate token budget,
+   - the allowed groups. Leave it empty to let every AI user use the
+     bot, otherwise only the users of those groups (or of the groups
+     that imply them) can see it and use it. AI managers see all the
+     bots.
 
 Contexts
 --------
@@ -87,13 +91,20 @@ Contexts
 To let users talk with the AI from a record, a system administrator
 creates a context in *AI Conversations > Configuration > Contexts*:
 
-- the model, and an optional domain that the records must match,
+- a name, the model, and an optional domain that the records must match,
 - the bot to use,
+- the allowed groups, with the same meaning as in the bots. A context is
+  only offered if the user can also use its bot,
 - the prompt template. The placeholders ``{record_name}``,
   ``{record_data}`` and ``{user_name}`` are replaced by plain text,
   nothing else is evaluated,
 - the fields to expose. A user only sends to the AI the fields and the
   records that they can read.
+
+A model can have several contexts, for example with another bot or
+prompt depending on the domain. The user chooses which one to use to
+start each conversation; the first one that applies to the record (by
+sequence, the ones of the current company first) is used by default.
 
 The model must have a chatter (inherit ``mail.thread``).
 
@@ -131,9 +142,10 @@ Conversations about a record
 On a record of a model with a context, an *AI* button appears in the
 topbar of the chatter. It opens a dialog with the same sidebar,
 restricted to your conversations about that record: resume the last one,
-switch to another, or start a new one. The data of the record is sent to
-the AI on every turn, as you can read it, and it is never stored in the
-conversation.
+switch to another, or start a new one. If several bots can talk about
+the record, the *+* button lets you choose which one to start the
+conversation with. The data of the record is sent to the AI on every
+turn, as you can read it, and it is never stored in the conversation.
 
 Developers
 ----------

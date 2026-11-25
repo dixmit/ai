@@ -19,13 +19,24 @@
                             t-out="bot.name"
                         />
                     </select>
+                    <Dropdown t-if="hasChoice()" items="newItems()">
+                        <button
+                            type="button"
+                            class="o_ai_conversation_new btn btn-primary btn-sm"
+                            title="New conversation"
+                            aria-label="New conversation"
+                        >
+                            <i class="fa fa-plus" role="img" aria-hidden="true" />
+                        </button>
+                    </Dropdown>
                     <button
+                        t-else=""
                         type="button"
                         class="o_ai_conversation_new btn btn-primary btn-sm"
                         title="New conversation"
                         aria-label="New conversation"
                         t-att-disabled="!canCreate()"
-                        t-on-click="onNew"
+                        t-on-click="() => this.onNew()"
                     >
                         <i class="fa fa-plus" role="img" aria-hidden="true" />
                     </button>

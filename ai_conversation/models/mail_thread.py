@@ -10,23 +10,50 @@ MAX_RELATED_RECORDS = 20
 class MailThread(models.AbstractModel):
     _inherit = "mail.thread"
 
-    def action_open_ai_conversation(self, force_new=False):
-        """Open (or create) the AI conversation of the user about the record.
-
-        :param force_new: start a new conversation even if there are some
-        :return: dict with the ``conversation_id`` for the chat widget.
-        """
+    def _ai_conversation_get_contexts(self):
+        """Contexts that the current user can use to talk about the record."""
         self.ensure_one()
         # Everything is checked as the current user
         self.check_access("read")
-        context = self.env["ai.conversation.context"]._get_for_record(self)
-        if not context:
+        return self.env["ai.conversation.context"]._get_all_for_record(self)
+
+    def get_ai_conversation_options(self):
+        """Contexts (and their bots) to start a conversation about the record.
+
+        :return: list of dicts with ``context_id``, ``name`` and ``bot_name``
+        """
+        return [
+            {
+                "context_id": context.id,
+                "name": context.name,
+                "bot_name": context.bot_id.name,
+            }
+            for context in self._ai_conversation_get_contexts()
+        ]
+
+    def action_open_ai_conversation(self, force_new=False, context_id=None):
+        """Open (or create) the AI conversation of the user about the record.
+
+        :param force_new: start a new conversation even if there are some
+        :param context_id: context to start the conversation with, one of the
+            ``get_ai_conversation_options``. It always starts a new one.
+        :return: dict with the ``conversation_id`` for the chat widget.
+        """
+        contexts = self._ai_conversation_get_contexts()
+        if not contexts:
             raise UserError(
                 self.env._("There is no AI conversation configured for this record.")
             )
+        context = contexts[:1]
+        if context_id:
+            context = contexts.filtered(lambda c: c.id == context_id)
+            if not context:
+                raise UserError(
+                    self.env._("This AI conversation is not available for this record.")
+                )
         Conversation = self.env["ai.conversation"]
         conversation = Conversation
-        if not force_new:
+        if not (force_new or context_id):
             conversation = Conversation.search(
                 [
                     ("res_model", "=", self._name),
@@ -39,6 +66,7 @@ class MailThread(models.AbstractModel):
             conversation = Conversation.create(
                 {
                     "bot_id": context.bot_id.id,
+                    "context_id": context.id,
                     "res_model": self._name,
                     "res_id": self.id,
                 }

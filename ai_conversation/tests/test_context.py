@@ -182,3 +182,83 @@ class TestContext(AiConversationCommon):
         # The context is rebuilt on every turn, never stored
         stored = "".join(conversation.sudo()._ai_get_messages().mapped("ai_content"))
         self.assertNotIn("About Acme", stored)
+
+    def _second_context(self):
+        other_bot = self.bot.copy({"name": "Other Bot"})
+        return self.context.copy(
+            {
+                "name": "Second",
+                "bot_id": other_bot.id,
+                "prompt_template": "SECOND for {record_name}",
+            }
+        )
+
+    def test_options_to_choose_from(self):
+        other = self._second_context()
+        partner = self.partner.with_user(self.user_ai)
+        self.assertEqual(
+            partner.get_ai_conversation_options(),
+            [
+                {
+                    "context_id": self.context.id,
+                    "name": self.context.name,
+                    "bot_name": "Test Bot",
+                },
+                {"context_id": other.id, "name": "Second", "bot_name": "Other Bot"},
+            ],
+        )
+
+    def test_open_conversation_with_the_chosen_context(self):
+        other = self._second_context()
+        partner = self.partner.with_user(self.user_ai)
+        result = partner.action_open_ai_conversation(context_id=other.id)
+        conversation = self.env["ai.conversation"].browse(result["conversation_id"])
+        self.assertEqual(conversation.context_id, other)
+        self.assertEqual(conversation.bot_id, other.bot_id)
+        # Choosing always starts a new conversation
+        again = partner.action_open_ai_conversation(context_id=other.id)
+        self.assertNotEqual(again["conversation_id"], result["conversation_id"])
+        # By default the first context is used
+        default = partner.action_open_ai_conversation(force_new=True)
+        conversation = self.env["ai.conversation"].browse(default["conversation_id"])
+        self.assertEqual(conversation.context_id, self.context)
+
+    def test_cannot_choose_a_context_that_is_not_an_option(self):
+        other = self._second_context()
+        other.domain = "[('name', '=', 'Nobody')]"
+        partner = self.partner.with_user(self.user_ai)
+        with self.assertRaises(UserError):
+            partner.action_open_ai_conversation(context_id=other.id)
+        with self.assertRaises(UserError):
+            partner.action_open_ai_conversation(context_id=0 + 99999999)
+
+    def test_turn_uses_the_chosen_context(self):
+        other = self._second_context()
+        partner = self.partner.with_user(self.user_ai)
+        result = partner.action_open_ai_conversation(context_id=other.id)
+        conversation = (
+            self.env["ai.conversation"]
+            .with_user(self.user_ai)
+            .browse(result["conversation_id"])
+        )
+        client = ScriptedClient([ScriptedClient.answer("ok")])
+        with patch.object(
+            type(self.env["ai.connection"]),
+            "_get_client_demo",
+            lambda connection, tools: client,
+        ):
+            conversation.action_send_message("Hi")
+        self.assertIn("SECOND for Acme", client.calls[0][0]["content"])
+
+    def test_deleted_context_falls_back_to_the_first_one(self):
+        other = self._second_context()
+        partner = self.partner.with_user(self.user_ai)
+        result = partner.action_open_ai_conversation(context_id=other.id)
+        conversation = (
+            self.env["ai.conversation"]
+            .with_user(self.user_ai)
+            .browse(result["conversation_id"])
+        )
+        other.unlink()
+        self.assertFalse(conversation.context_id)
+        self.assertIn("About Acme", conversation._ai_get_system_prompt())
