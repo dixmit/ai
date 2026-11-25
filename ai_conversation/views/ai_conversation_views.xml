@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Dixmit
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="ai_conversation_form_view" model="ir.ui.view">
+        <field name="model">ai.conversation</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <widget
+                        name="web_ribbon"
+                        title="Archived"
+                        bg_color="text-bg-danger"
+                        invisible="active"
+                    />
+                    <group>
+                        <group>
+                            <field name="name" />
+                            <field name="active" invisible="1" />
+                            <field name="bot_id" />
+                            <field
+                                name="user_id"
+                                groups="ai_conversation.group_ai_conversation_manager"
+                            />
+                            <field
+                                name="company_id"
+                                groups="base.group_multi_company"
+                            />
+                        </group>
+                        <group>
+                            <field name="res_model" invisible="not res_model" />
+                            <field name="res_id" invisible="not res_model" />
+                            <field name="res_name" invisible="not res_model" />
+                        </group>
+                    </group>
+                </sheet>
+                <chatter />
+            </form>
+        </field>
+    </record>
+
+    <record id="ai_conversation_list_view" model="ir.ui.view">
+        <field name="model">ai.conversation</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name" />
+                <field name="bot_id" />
+                <field
+                    name="user_id"
+                    groups="ai_conversation.group_ai_conversation_manager"
+                />
+                <field name="res_name" optional="show" />
+                <field name="write_date" />
+                <field name="company_id" groups="base.group_multi_company" />
+            </list>
+        </field>
+    </record>
+
+    <record id="ai_conversation_search_view" model="ir.ui.view">
+        <field name="model">ai.conversation</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" />
+                <field name="bot_id" />
+                <field name="user_id" />
+                <filter
+                    name="general"
+                    string="General"
+                    domain="[('res_model', '=', False)]"
+                />
+                <filter
+                    name="contextual"
+                    string="Linked to a record"
+                    domain="[('res_model', '!=', False)]"
+                />
+                <filter
+                    name="archived"
+                    string="Archived"
+                    domain="[('active', '=', False)]"
+                />
+                <group>
+                    <filter
+                        name="group_bot"
+                        string="Bot"
+                        context="{'group_by': 'bot_id'}"
+                    />
+                    <filter
+                        name="group_user"
+                        string="User"
+                        context="{'group_by': 'user_id'}"
+                    />
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="ai_conversation_act_window" model="ir.actions.act_window">
+        <field name="name">AI Conversations</field>
+        <field name="res_model">ai.conversation</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

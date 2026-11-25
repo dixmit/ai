@@ -10,6 +10,13 @@
         sequence="80"
     />
     <menuitem
+        id="ai_conversation_menu"
+        name="Conversations"
+        parent="ai_conversation_menu_root"
+        action="ai_conversation_act_window"
+        sequence="10"
+    />
+    <menuitem
         id="ai_conversation_menu_configuration"
         name="Configuration"
         parent="ai_conversation_menu_root"
