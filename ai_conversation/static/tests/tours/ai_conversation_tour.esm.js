@@ -91,6 +91,39 @@ registry.category("web_tour.tours").add("ai_conversation_thinking_tour", {
     ],
 });
 
+registry.category("web_tour.tours").add("ai_conversation_tool_tour", {
+    steps: () => [
+        {
+            content: "Start a conversation",
+            trigger: ".o_ai_conversation_new:enabled",
+            run: "click",
+        },
+        {
+            content: "Ask for the tool",
+            trigger: ".o_ai_conversation_discuss textarea",
+            run: "edit get_date",
+        },
+        {
+            content: "Send it",
+            trigger: ".o_ai_conversation_discuss button:contains('Send'):enabled",
+            run: "click",
+        },
+        {
+            content: "The name of the tool is displayed",
+            trigger: ".o_ai_conversation_tool_name:contains('get_date')",
+        },
+        {
+            content: "Expand the tool call",
+            trigger: ".o_ai_conversation_tool_call button",
+            run: "click",
+        },
+        {
+            content: "The result is displayed",
+            trigger: ".o_ai_conversation_tool_call pre:contains('date')",
+        },
+    ],
+});
+
 registry.category("web_tour.tours").add("ai_conversation_app_tour", {
     steps: () => [
         {

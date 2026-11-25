@@ -1,9 +1,11 @@
 # Copyright 2026 Dixmit
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+from unittest.mock import patch
+
 from odoo.tests import HttpCase, tagged
 
-from .common import setup_ai_data
+from .common import ScriptedClient, setup_ai_data
 
 
 @tagged("post_install", "-at_install")
@@ -45,3 +47,20 @@ class TestTour(HttpCase):
             ._ai_get_messages()[-1]
         )
         self.assertEqual(message.ai_thinking, "pondering")
+
+    def test_tool_tour(self):
+        self.bot.tool_ids = self.env.ref("ai_tool.current_date")
+        # Real providers give an id to the tool calls
+        client = ScriptedClient(
+            [
+                ScriptedClient.tool_call("get_date", call_id="call-1"),
+                ScriptedClient.answer("It is today"),
+            ]
+        )
+        url = "/odoo/action-ai_conversation.ai_conversation_discuss_act_client"
+        with patch.object(
+            type(self.env["ai.connection"]),
+            "_get_client_demo",
+            lambda connection, tools: client,
+        ):
+            self.start_tour(url, "ai_conversation_tool_tour", login="ai_user")

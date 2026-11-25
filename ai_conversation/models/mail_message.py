@@ -1,7 +1,12 @@
 # Copyright 2026 Dixmit
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+import json
+import logging
+
 from odoo import fields, models
+
+_logger = logging.getLogger(__name__)
 
 
 class MailMessage(models.Model):
@@ -40,6 +45,27 @@ class MailMessage(models.Model):
     )
     ai_usage = fields.Json(string="AI Usage")
 
+    @staticmethod
+    def _ai_normalize_tool_call(call):
+        """Id, name and arguments of a tool call, whatever the provider format.
+
+        The calls are stored as the provider returned them, as it needs them
+        back in the history (OpenAI nests them in ``function`` and sends the
+        arguments as a JSON string).
+        """
+        function = call.get("function") or {}
+        arguments = call.get("arguments", function.get("arguments"))
+        if isinstance(arguments, str):
+            try:
+                arguments = json.loads(arguments)
+            except ValueError:
+                _logger.debug("The arguments of a tool call are not JSON")
+        return {
+            "id": call.get("id"),
+            "name": call.get("name") or function.get("name"),
+            "arguments": arguments if arguments is not None else {},
+        }
+
     def _ai_to_dict(self):
         """Representation of an AI conversation message for the chat widget."""
         self.ensure_one()
@@ -49,7 +75,9 @@ class MailMessage(models.Model):
             "body": str(self.body or ""),
             "content": self.ai_content or "",
             "thinking": self.ai_thinking or "",
-            "tool_calls": self.ai_tool_calls or [],
+            "tool_calls": [
+                self._ai_normalize_tool_call(call) for call in self.ai_tool_calls or []
+            ],
             "tool_call_id": self.ai_tool_call_id or False,
             "tool_name": self.ai_tool_name or False,
             "is_error": self.ai_is_error,

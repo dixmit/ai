@@ -194,3 +194,30 @@ class TestConversation(AiConversationCommon):
             message = self.conversation._ai_post("assistant", "line 1\nline 2")
         self.assertIn("line 1", str(message.body))
         self.assertIn("<br", str(message.body))
+
+    def test_tool_calls_are_normalized_for_the_widget(self):
+        openai_call = {
+            "id": "call-1",
+            "type": "function",
+            "function": {"name": "get_date", "arguments": '{"day": "today"}'},
+        }
+        plain_call = {"id": "call-2", "name": "post_message", "arguments": {"a": 1}}
+        broken_call = {
+            "id": "call-3",
+            "type": "function",
+            "function": {"name": "other", "arguments": "not json"},
+        }
+        calls = [openai_call, plain_call, broken_call]
+        message = self.conversation._ai_post("assistant", "", ai_tool_calls=calls)
+        # The provider format is kept for the history
+        self.assertEqual(message.ai_tool_calls, calls)
+        self.assertEqual(
+            message._ai_to_dict()["tool_calls"],
+            [
+                {"id": "call-1", "name": "get_date", "arguments": {"day": "today"}},
+                {"id": "call-2", "name": "post_message", "arguments": {"a": 1}},
+                {"id": "call-3", "name": "other", "arguments": "not json"},
+            ],
+        )
+        history = self.conversation._ai_build_history()
+        self.assertEqual(history[-1]["tool_calls"], calls)

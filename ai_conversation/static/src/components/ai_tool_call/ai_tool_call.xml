@@ -18,7 +18,16 @@
                     aria-hidden="true"
                 />
                 <i class="fa fa-wrench" role="img" aria-hidden="true" />
-                <span class="fw-bold" t-out="props.call.name" />
+                <span class="text-muted small">Tool</span>
+                <span
+                    class="o_ai_conversation_tool_name badge text-bg-secondary font-monospace"
+                    t-out="toolName()"
+                />
+                <span
+                    t-if="argumentsPreview()"
+                    class="text-muted small text-truncate font-monospace"
+                    t-out="argumentsPreview()"
+                />
                 <span t-if="isPending()" class="text-muted">…</span>
                 <span t-elif="isError()" class="badge text-bg-danger">Error</span>
             </button>

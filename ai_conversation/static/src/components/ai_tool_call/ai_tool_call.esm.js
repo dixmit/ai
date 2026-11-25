@@ -18,8 +18,30 @@ export class AiToolCall extends Component {
         this.state.open = !this.state.open;
     }
 
+    toolName() {
+        return (
+            this.props.call.name ||
+            (this.props.result && this.props.result.tool_name) ||
+            ""
+        );
+    }
+
     formatArguments() {
-        return JSON.stringify(this.props.call.arguments || {}, null, 2);
+        const args = this.props.call.arguments || {};
+        return typeof args === "string" ? args : JSON.stringify(args, null, 2);
+    }
+
+    /**
+     * Short one line summary of the arguments, to see what the tool was called
+     * with without expanding it.
+     */
+    argumentsPreview() {
+        const args = this.props.call.arguments;
+        if (!args || (typeof args === "object" && !Object.keys(args).length)) {
+            return "";
+        }
+        const text = typeof args === "string" ? args : JSON.stringify(args);
+        return text.length > 60 ? `${text.slice(0, 60)}…` : text;
     }
 
     formatResult() {
