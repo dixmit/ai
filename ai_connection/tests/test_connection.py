@@ -1,6 +1,8 @@
 # Copyright 2026 Dixmit
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+from unittest.mock import patch
+
 from freezegun import freeze_time
 
 from odoo.exceptions import UserError
@@ -120,5 +122,49 @@ class TestConnection(TransactionCase):
         # post_message is a generic_model tool: without a record it raises,
         # exercising the tool-call error handling in _run_ai.
         response = connection._run("post_message", tools=tool)
-        self.assertIn("post_message", response[0])
+        # The demo client echoes the last message: the tool error
+        self.assertIn("Record must be provided", response[0])
         self.assertEqual(response[3], 2)
+
+    def test_failing_tool_error_reaches_history(self):
+        tool = self.env.ref("ai_tool.post_message")
+        connection = self.env["ai.connection"].create(
+            {"name": "Demo Connection", "kind": "demo"}
+        )
+        received = []
+        connection._run(
+            "post_message",
+            tools=tool,
+            on_message=lambda message, usage=None: received.append(message),
+        )
+        self.assertEqual(
+            [m["role"] for m in received], ["assistant", "tool", "assistant"]
+        )
+        self.assertEqual(received[0]["tool_calls"][0]["name"], "post_message")
+        self.assertTrue(received[1]["is_error"])
+        self.assertIn("error", received[1]["content"])
+
+    def test_unknown_tool_is_reported(self):
+        connection = self.env["ai.connection"].create(
+            {"name": "Demo Connection", "kind": "demo"}
+        )
+        result = connection._run_tool_call(
+            self.env["ai.tool"], {"name": "nope", "id": "1", "arguments": {}}, None
+        )
+        self.assertTrue(result["is_error"])
+        self.assertEqual(result["tool_call_id"], "1")
+
+    def test_system_prompt_goes_first(self):
+        connection = self.env["ai.connection"].create(
+            {"name": "Demo Connection", "kind": "demo"}
+        )
+        history = [{"role": "user", "content": "old"}]
+        calls = []
+        with patch.object(
+            type(connection),
+            "_run_ai",
+            lambda self, messages, **kw: calls.append(messages),
+        ):
+            connection._run("new", messages=history, system_prompt="sys")
+        self.assertEqual(calls[0][0], {"role": "system", "content": "sys"})
+        self.assertEqual(len(history), 1)
