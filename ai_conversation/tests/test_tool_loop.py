@@ -198,3 +198,28 @@ class TestToolLoop(AiConversationCommon):
         ]
         truncated = self.conversation._ai_truncate(history)
         self.assertEqual([m["content"] for m in truncated], ["short", "ok"])
+
+    def test_first_message_gives_the_title(self):
+        self.assertEqual(self.conversation.name, "New conversation")
+        self._send(ScriptedClient([ScriptedClient.answer("One")]), "First question")
+        self.assertEqual(self.conversation.name, "First question")
+        self._send(ScriptedClient([ScriptedClient.answer("Two")]), "Second question")
+        self.assertEqual(self.conversation.name, "First question")
+
+    def test_long_title_is_shortened(self):
+        self._send(ScriptedClient([ScriptedClient.answer("ok")]), "word " * 40)
+        self.assertLessEqual(len(self.conversation.name), 60)
+        self.assertTrue(self.conversation.name.endswith("…"))
+
+    def test_conversations_ordered_by_last_message(self):
+        other = (
+            self.env["ai.conversation"]
+            .with_user(self.user_ai)
+            .create({"bot_id": self.bot.id})
+        )
+        self.conversation.sudo().last_message_date = "2020-01-01 00:00:00"
+        other.sudo().last_message_date = "2021-01-01 00:00:00"
+        Conversation = self.env["ai.conversation"].with_user(self.user_ai)
+        self.assertEqual(Conversation.search([])[:1], other)
+        self._send(ScriptedClient([ScriptedClient.answer("ok")]), "Hi")
+        self.assertEqual(Conversation.search([])[:1], self.conversation)

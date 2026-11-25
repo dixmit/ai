@@ -59,7 +59,7 @@
                     groups="ai_conversation.group_ai_conversation_manager"
                 />
                 <field name="res_name" optional="show" />
-                <field name="write_date" />
+                <field name="last_message_date" />
                 <field name="company_id" groups="base.group_multi_company" />
             </list>
         </field>

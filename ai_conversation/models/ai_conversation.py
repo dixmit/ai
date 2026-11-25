@@ -3,6 +3,7 @@
 
 import json
 import logging
+import textwrap
 
 from markupsafe import Markup
 
@@ -29,7 +30,7 @@ class AiConversation(models.Model):
     _inherit = ["mail.thread"]
     _check_company_auto = True
     _mail_post_access = "read"
-    _order = "write_date desc, id desc"
+    _order = "last_message_date desc, id desc"
 
     name = fields.Char(required=True, default="New conversation")
     user_id = fields.Many2one(
@@ -52,6 +53,7 @@ class AiConversation(models.Model):
         ondelete="restrict",
     )
     active = fields.Boolean(default=True)
+    last_message_date = fields.Datetime(default=fields.Datetime.now, readonly=True)
     res_model = fields.Char(string="Related Model", index=True)
     res_id = fields.Many2oneReference(
         string="Related Record",
@@ -131,6 +133,7 @@ class AiConversation(models.Model):
                 else "mail.mt_note",
             }
         author = self.user_id.partner_id if role == "user" else self.bot_id.partner_id
+        self.sudo().last_message_date = fields.Datetime.now()
         return (
             self.sudo()
             .with_context(mail_create_nosubscribe=True, mail_notrack=True)
@@ -271,6 +274,9 @@ class AiConversation(models.Model):
         if not body:
             raise UserError(self.env._("The message cannot be empty."))
         record = self._ai_get_target_record()
+        if not self._ai_get_messages():
+            # The first message gives its title to the conversation
+            self.name = textwrap.shorten(body, width=60, placeholder="…")
         posted_ids = self._ai_post("user", body).ids
 
         def on_message(message, usage=None):
