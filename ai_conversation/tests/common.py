@@ -50,3 +50,26 @@ class AiConversationCommon(TransactionCase):
         cls.bot = cls.env["ai.conversation.bot"].create(
             {"name": "Test Bot", "connection_id": cls.connection.id}
         )
+
+
+class ScriptedClient:
+    """Provider client returning scripted responses and recording its input."""
+
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    def handle_message(self, messages, **kwargs):
+        self.calls.append([dict(m) for m in messages])
+        return self.responses.pop(0)
+
+    @staticmethod
+    def answer(content, **extra):
+        return {"message": {"role": "assistant", "content": content}, **extra}
+
+    @staticmethod
+    def tool_call(name, call_id="call-1", arguments=None, content=""):
+        return {
+            "message": {"role": "assistant", "content": content},
+            "tool_calls": [{"id": call_id, "name": name, "arguments": arguments or {}}],
+        }

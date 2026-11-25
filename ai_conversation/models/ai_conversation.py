@@ -150,3 +150,157 @@ class AiConversation(models.Model):
             raise UserError(
                 self.env._("Only the owner can send messages to this conversation.")
             )
+
+    # Turn
+
+    def _ai_get_target_record(self):
+        """Record linked to the conversation, as the current user."""
+        self.ensure_one()
+        if not self.res_model or not self.res_id:
+            return None
+        record = self.env[self.res_model].browse(self.res_id).exists()
+        if record:
+            record.check_access("read")
+        return record or None
+
+    def _ai_get_system_prompt(self):
+        self.ensure_one()
+        return self.bot_id.system_prompt or ""
+
+    def _ai_get_messages(self):
+        return self.env["mail.message"].search(
+            [
+                ("model", "=", self._name),
+                ("res_id", "=", self.id),
+                ("ai_role", "!=", False),
+            ],
+            order="id",
+        )
+
+    def get_ai_messages(self):
+        """Messages of the conversation for the chat widget."""
+        self.ensure_one()
+        return [message._ai_to_dict() for message in self._ai_get_messages()]
+
+    def _ai_build_history(self):
+        """Messages in the format of the provider, truncated by the bot."""
+        self.ensure_one()
+        history = []
+        for message in self._ai_get_messages():
+            if message.ai_role == "user":
+                history.append({"role": "user", "content": message.ai_content or ""})
+            elif message.ai_role == "assistant":
+                item = {"role": "assistant", "content": message.ai_content or ""}
+                if message.ai_tool_calls:
+                    item["tool_calls"] = message.ai_tool_calls
+                history.append(item)
+            elif message.ai_role == "tool":
+                history.append(
+                    {
+                        "role": "tool",
+                        "name": message.ai_tool_name,
+                        "tool_call_id": message.ai_tool_call_id or None,
+                        "content": message.ai_content or "",
+                    }
+                )
+        return self._ai_truncate(history)
+
+    def _ai_truncate(self, history):
+        """Apply the truncation strategy of the bot.
+
+        The result always starts with a user message, so a tool result is
+        never separated from the assistant message that requested it, and it
+        always includes the last user message.
+        """
+        self.ensure_one()
+        strategy = self.bot_id.history_strategy
+        limit = self.bot_id.history_limit
+        if strategy == "all" or not history:
+            return history
+        user_indexes = [i for i, m in enumerate(history) if m["role"] == "user"]
+        if not user_indexes:
+            return history
+        if strategy == "last_messages":
+            start = max(0, len(history) - limit)
+        else:
+            start = len(history)
+            budget = 0
+            for index in range(len(history) - 1, -1, -1):
+                budget += len(json.dumps(history[index])) // 4 + 1
+                if budget > limit:
+                    break
+                start = index
+        start = min(start, user_indexes[-1])
+        while history[start]["role"] != "user":
+            start += 1
+        return history[start:]
+
+    def action_send_message(self, body):
+        """Send a message of the user and run the turn of the bot.
+
+        :return: dict with the new ``messages`` (for the chat widget) and an
+            ``error`` text, if the turn failed.
+        """
+        self.ensure_one()
+        self._ai_check_owner()
+        bot = self.bot_id
+        if not bot.active or not bot.connection_id.active:
+            raise UserError(self.env._("The bot or its connection is archived."))
+        body = (body or "").strip()
+        if not body:
+            raise UserError(self.env._("The message cannot be empty."))
+        record = self._ai_get_target_record()
+        posted_ids = self._ai_post("user", body).ids
+
+        def on_message(message, usage=None):
+            if message["role"] == "assistant":
+                posted_ids.extend(
+                    self._ai_post(
+                        "assistant",
+                        message.get("content") or "",
+                        ai_tool_calls=message.get("tool_calls") or False,
+                        ai_usage=usage or False,
+                    ).ids
+                )
+            elif message["role"] == "tool":
+                posted_ids.extend(
+                    self._ai_post(
+                        "tool",
+                        message.get("content") or "",
+                        ai_tool_name=message.get("name"),
+                        ai_tool_call_id=message.get("tool_call_id"),
+                        ai_is_error=bool(message.get("is_error")),
+                    ).ids
+                )
+
+        error = False
+        messages = []
+        system_prompt = self._ai_get_system_prompt()
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages += self._ai_build_history()
+        try:
+            # The loop runs as the current user, so tools and context never
+            # see more than the user can.
+            bot.connection_id._run_ai(
+                messages,
+                tools=bot.tool_ids,
+                record=record,
+                max_iterations=bot.max_tool_iterations,
+                on_message=on_message,
+            )
+        except UserError as e:
+            error = str(e)
+        except Exception:
+            # Never show the details to the user: they can contain secrets
+            _logger.exception("AI turn failed in conversation %s", self.id)
+            error = self.env._("The request to the AI provider failed.")
+        if error:
+            posted_ids.extend(self._ai_post("error", error).ids)
+        return {
+            "messages": [
+                message._ai_to_dict()
+                for message in self.env["mail.message"].browse(posted_ids).sorted("id")
+            ],
+            "error": error,
+        }

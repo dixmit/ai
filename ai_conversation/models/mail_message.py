@@ -35,3 +35,19 @@ class MailMessage(models.Model):
         help="The tool call of this message failed.",
     )
     ai_usage = fields.Json(string="AI Usage")
+
+    def _ai_to_dict(self):
+        """Representation of an AI conversation message for the chat widget."""
+        self.ensure_one()
+        return {
+            "id": self.id,
+            "role": self.ai_role,
+            "body": str(self.body or ""),
+            "content": self.ai_content or "",
+            "tool_calls": self.ai_tool_calls or [],
+            "tool_call_id": self.ai_tool_call_id or False,
+            "tool_name": self.ai_tool_name or False,
+            "is_error": self.ai_is_error,
+            "author_name": self.author_id.name,
+            "date": fields.Datetime.to_string(self.date),
+        }
