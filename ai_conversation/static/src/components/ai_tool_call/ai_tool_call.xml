@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-name="ai_conversation.AiToolCall">
+        <div
+            class="o_ai_conversation_tool_call border rounded my-1"
+            t-att-class="{'border-danger': isError()}"
+        >
+            <button
+                type="button"
+                class="btn btn-link w-100 text-start d-flex align-items-center gap-2 py-1"
+                t-on-click="toggle"
+                t-att-aria-expanded="state.open"
+            >
+                <i
+                    class="fa"
+                    t-att-class="state.open ? 'fa-chevron-down' : 'fa-chevron-right'"
+                    role="img"
+                    aria-hidden="true"
+                />
+                <i class="fa fa-wrench" role="img" aria-hidden="true" />
+                <span class="fw-bold" t-out="props.call.name" />
+                <span t-if="isPending()" class="text-muted">…</span>
+                <span t-elif="isError()" class="badge text-bg-danger">Error</span>
+            </button>
+            <div t-if="state.open" class="px-3 pb-2">
+                <div class="text-muted small">Arguments</div>
+                <pre class="o_ai_conversation_pre" t-out="formatArguments()" />
+                <t t-if="!isPending()">
+                    <div class="text-muted small">Result</div>
+                    <pre class="o_ai_conversation_pre" t-out="formatResult()" />
+                </t>
+            </div>
+        </div>
+    </t>
+</templates>

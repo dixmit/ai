@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-name="ai_conversation.AiChat">
+        <div class="o_ai_conversation_chat d-flex flex-column h-100">
+            <div
+                class="o_ai_conversation_list flex-grow-1 overflow-auto p-3"
+                t-ref="list"
+            >
+                <div t-if="!state.messages.length" class="text-muted text-center mt-4">
+                    Start the conversation by writing a message.
+                </div>
+                <AiMessage
+                    t-foreach="visibleMessages()"
+                    t-as="message"
+                    t-key="message.id"
+                    message="message"
+                    toolResults="toolResults()"
+                    onRetry.bind="retry"
+                />
+                <div
+                    t-if="state.loading"
+                    class="o_ai_conversation_loading text-muted"
+                    role="status"
+                >
+                    <i
+                    class="fa fa-circle-o-notch fa-spin"
+                    role="img"
+                    aria-hidden="true"
+                />
+                    Thinking…
+                </div>
+            </div>
+            <div
+                t-if="state.error"
+                class="alert alert-danger mx-3 mb-2"
+                role="alert"
+                t-out="state.error"
+            />
+            <div class="o_ai_conversation_composer d-flex gap-2 p-3 border-top">
+                <textarea
+                    class="form-control"
+                    rows="2"
+                    placeholder="Write a message…"
+                    t-model="state.input"
+                    t-att-disabled="state.loading"
+                    t-on-keydown="onKeydown"
+                />
+                <button
+                    type="button"
+                    class="btn btn-primary align-self-end"
+                    t-att-disabled="!canSend()"
+                    t-on-click="() => this.send()"
+                >
+                    Send
+                </button>
+            </div>
+        </div>
+    </t>
+</templates>

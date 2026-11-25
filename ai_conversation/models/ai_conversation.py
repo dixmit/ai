@@ -188,6 +188,16 @@ class AiConversation(models.Model):
             order="id",
         )
 
+    def action_open_chat(self):
+        """Open the chat of the conversation in the full page client action."""
+        self.ensure_one()
+        return {
+            "type": "ir.actions.client",
+            "tag": "ai_conversation_chat",
+            "name": self.name,
+            "params": {"conversation_id": self.id},
+        }
+
     def get_ai_messages(self):
         """Messages of the conversation for the chat widget."""
         self.ensure_one()

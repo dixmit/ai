@@ -24,7 +24,9 @@ class AiConversationContext(models.Model):
         domain=[("transient", "=", False)],
         help="Records of this model can open an AI conversation.",
     )
-    model = fields.Char(related="model_id.model", store=True, index=True)
+    model = fields.Char(
+        string="Model Name", related="model_id.model", store=True, index=True
+    )
     active = fields.Boolean(default=True)
     company_id = fields.Many2one("res.company")
     bot_id = fields.Many2one(

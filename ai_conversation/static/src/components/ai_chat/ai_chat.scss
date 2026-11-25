@@ -1,0 +1,18 @@
+.o_ai_conversation_chat {
+    min-height: 0;
+}
+
+.o_ai_conversation_bubble {
+    max-width: 85%;
+    overflow-wrap: anywhere;
+}
+
+.o_ai_conversation_pre {
+    max-height: 200px;
+    overflow: auto;
+    white-space: pre-wrap;
+}
+
+.o_ai_conversation_streaming .o_ai_conversation_body::after {
+    content: "▍";
+}

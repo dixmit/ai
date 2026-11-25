@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-name="ai_conversation.AiConversationAction">
+        <div class="o_ai_conversation_action o_action h-100 bg-view">
+            <AiChat t-if="state.conversationId" conversationId="state.conversationId" />
+            <div t-else="" class="p-4 d-flex flex-column gap-3 align-items-start">
+                <h3>New conversation</h3>
+                <div t-if="!state.bots.length" class="text-muted">
+                    There are no bots available.
+                </div>
+                <t t-else="">
+                    <select class="form-select w-auto" t-model="state.botId">
+                        <option
+                            t-foreach="state.bots"
+                            t-as="bot"
+                            t-key="bot.id"
+                            t-att-value="bot.id"
+                            t-out="bot.name"
+                        />
+                    </select>
+                    <button type="button" class="btn btn-primary" t-on-click="start">
+                        Start
+                    </button>
+                </t>
+            </div>
+        </div>
+    </t>
+</templates>

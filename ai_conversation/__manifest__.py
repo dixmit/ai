@@ -22,5 +22,10 @@
         "views/ai_conversation_context_views.xml",
         "views/menus.xml",
     ],
+    "assets": {
+        "web.assets_backend": [
+            "ai_conversation/static/src/**/*",
+        ],
+    },
     "demo": [],
 }
