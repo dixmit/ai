@@ -10,9 +10,10 @@ MAX_RELATED_RECORDS = 20
 class MailThread(models.AbstractModel):
     _inherit = "mail.thread"
 
-    def action_open_ai_conversation(self):
+    def action_open_ai_conversation(self, force_new=False):
         """Open (or create) the AI conversation of the user about the record.
 
+        :param force_new: start a new conversation even if there are some
         :return: dict with the ``conversation_id`` for the chat widget.
         """
         self.ensure_one()
@@ -24,20 +25,19 @@ class MailThread(models.AbstractModel):
                 self.env._("There is no AI conversation configured for this record.")
             )
         Conversation = self.env["ai.conversation"]
-        conversation = Conversation.search(
-            [
-                ("res_model", "=", self._name),
-                ("res_id", "=", self.id),
-                ("user_id", "=", self.env.user.id),
-                ("bot_id", "=", context.bot_id.id),
-            ],
-            order="write_date desc, id desc",
-            limit=1,
-        )
+        conversation = Conversation
+        if not force_new:
+            conversation = Conversation.search(
+                [
+                    ("res_model", "=", self._name),
+                    ("res_id", "=", self.id),
+                    ("user_id", "=", self.env.user.id),
+                ],
+                limit=1,
+            )
         if not conversation:
             conversation = Conversation.create(
                 {
-                    "name": self.display_name,
                     "bot_id": context.bot_id.id,
                     "res_model": self._name,
                     "res_id": self.id,

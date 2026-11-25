@@ -78,6 +78,17 @@ class TestContext(AiConversationCommon):
         other = self.partner.with_user(self.user_manager).action_open_ai_conversation()
         self.assertNotEqual(other["conversation_id"], result["conversation_id"])
 
+    def test_open_conversation_force_new(self):
+        partner = self.partner.with_user(self.user_ai)
+        first = partner.action_open_ai_conversation()
+        second = partner.action_open_ai_conversation(force_new=True)
+        self.assertNotEqual(first["conversation_id"], second["conversation_id"])
+        # Without force_new the most recent one is opened again
+        self.assertEqual(partner.action_open_ai_conversation(), second)
+        conversation = self.env["ai.conversation"].browse(second["conversation_id"])
+        self.assertEqual(conversation.bot_id, self.bot)
+        self.assertEqual(conversation.res_id, self.partner.id)
+
     def test_open_conversation_without_context(self):
         self.context.active = False
         with self.assertRaises(UserError):
