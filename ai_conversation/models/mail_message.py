@@ -6,6 +6,8 @@ import logging
 
 from odoo import fields, models
 
+from odoo.addons.mail.tools.discuss import Store
+
 _logger = logging.getLogger(__name__)
 
 
@@ -65,6 +67,24 @@ class MailMessage(models.Model):
             "name": call.get("name") or function.get("name"),
             "arguments": arguments if arguments is not None else {},
         }
+
+    def _to_store_defaults(self, target):
+        # The chat is the standard thread: it only needs the AI data of the message
+        return super()._to_store_defaults(target) + [
+            "ai_role",
+            "ai_content",
+            "ai_thinking",
+            "ai_tool_call_id",
+            "ai_tool_name",
+            "ai_is_error",
+            Store.Attr(
+                "ai_tool_calls",
+                value=lambda message: [
+                    self._ai_normalize_tool_call(call)
+                    for call in message.ai_tool_calls or []
+                ],
+            ),
+        ]
 
     def _ai_to_dict(self):
         """Representation of an AI conversation message for the chat widget."""

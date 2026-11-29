@@ -6,7 +6,7 @@ function send(container, text, answer) {
     return [
         {
             content: `Write ${text}`,
-            trigger: `${container} textarea`,
+            trigger: `${container} .o-mail-Composer-input`,
             run: `edit ${text}`,
         },
         {
@@ -16,7 +16,7 @@ function send(container, text, answer) {
         },
         {
             content: `The answer of the bot to ${text} is displayed`,
-            trigger: `${container} .o_ai_conversation_body:contains('This is a demo response to the prompt: ${answer}')`,
+            trigger: `${container} .o-mail-Message-richBody:contains('This is a demo response to the prompt: ${answer}')`,
         },
     ];
 }
@@ -31,7 +31,7 @@ registry.category("web_tour.tours").add("ai_conversation_chatter_tour", {
         ...send(DIALOG, "Hello", "Hello"),
         {
             content: "The message of the user is displayed too",
-            trigger: `${DIALOG} .text-bg-primary:contains('Hello')`,
+            trigger: `${DIALOG} .o-mail-Message:contains('Hello')`,
         },
         {
             content: "The conversation is titled with its first message",
@@ -44,7 +44,7 @@ registry.category("web_tour.tours").add("ai_conversation_chatter_tour", {
         },
         {
             content: "The new conversation is empty",
-            trigger: `${DIALOG} .o_ai_conversation_chat:contains('Start the conversation')`,
+            trigger: `${DIALOG} .o_ai_conversation_chat:not(:has(.o-mail-Message))`,
         },
         ...send(DIALOG, "Second", "Second"),
         {
@@ -54,11 +54,11 @@ registry.category("web_tour.tours").add("ai_conversation_chatter_tour", {
         },
         {
             content: "Its messages are displayed",
-            trigger: `${DIALOG} .o_ai_conversation_body:contains('prompt: Hello')`,
+            trigger: `${DIALOG} .o-mail-Message-richBody:contains('prompt: Hello')`,
         },
         {
             content: "The messages of the other conversation are not",
-            trigger: `${DIALOG}:not(:has(.o_ai_conversation_body:contains('prompt: Second')))`,
+            trigger: `${DIALOG}:not(:has(.o-mail-Message-richBody:contains('prompt: Second')))`,
         },
     ],
 });
@@ -129,7 +129,7 @@ registry.category("web_tour.tours").add("ai_conversation_tool_tour", {
         },
         {
             content: "Ask for the tool",
-            trigger: ".o_ai_conversation_discuss textarea",
+            trigger: ".o_ai_conversation_discuss .o-mail-Composer-input",
             run: "edit get_date",
         },
         {

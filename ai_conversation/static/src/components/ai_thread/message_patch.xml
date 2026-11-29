@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-inherit="mail.Message" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o-mail-Message-textContent')]" position="after">
+            <div
+                t-if="message.ai_role and message.ai_thinking"
+                class="o_ai_conversation_thinking"
+            >
+                <button
+                    type="button"
+                    class="btn btn-link btn-sm text-muted p-0"
+                    t-att-aria-expanded="aiState.thinking"
+                    t-on-click="toggleAiThinking"
+                >
+                    <i
+                    class="fa"
+                    t-att-class="aiState.thinking ? 'fa-chevron-down' : 'fa-chevron-right'"
+                    role="img"
+                    aria-hidden="true"
+                />
+                    Thinking
+                </button>
+                <pre
+                    t-if="aiState.thinking"
+                    class="o_ai_conversation_pre o_ai_conversation_thinking_text small text-muted fst-italic mb-0"
+                    t-out="message.ai_thinking"
+                />
+            </div>
+            <t t-if="message.ai_role">
+                <AiToolCall
+                    t-foreach="message.ai_tool_calls"
+                    t-as="call"
+                    t-key="call.id or call_index"
+                    call="call"
+                    result="message.aiToolResult(call)"
+                />
+            </t>
+            <button
+                t-if="message.ai_role === 'error' and !props.thread.aiLoading"
+                type="button"
+                class="o_ai_conversation_retry btn btn-sm btn-outline-danger mt-2"
+                t-on-click="onClickAiRetry"
+            >
+                Retry
+            </button>
+        </xpath>
+    </t>
+</templates>

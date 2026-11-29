@@ -21,7 +21,7 @@ export class AiToolCall extends Component {
     toolName() {
         return (
             this.props.call.name ||
-            (this.props.result && this.props.result.tool_name) ||
+            (this.props.result && this.props.result.ai_tool_name) ||
             ""
         );
     }
@@ -45,7 +45,7 @@ export class AiToolCall extends Component {
     }
 
     formatResult() {
-        const content = this.props.result && this.props.result.content;
+        const content = this.props.result && this.props.result.ai_content;
         try {
             return JSON.stringify(JSON.parse(content), null, 2);
         } catch {
@@ -58,6 +58,6 @@ export class AiToolCall extends Component {
     }
 
     isError() {
-        return Boolean(this.props.result && this.props.result.is_error);
+        return Boolean(this.props.result && this.props.result.ai_is_error);
     }
 }

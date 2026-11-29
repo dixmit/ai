@@ -2,58 +2,29 @@
 <templates xml:space="preserve">
     <t t-name="ai_conversation.AiChat">
         <div class="o_ai_conversation_chat d-flex flex-column h-100">
+            <Thread thread="thread" messageActions="false" showEmptyMessage="false" />
             <div
-                class="o_ai_conversation_list flex-grow-1 overflow-auto p-3"
-                t-ref="list"
+                t-if="thread.aiLoading"
+                class="o_ai_conversation_loading text-muted px-3 pb-2"
+                role="status"
             >
-                <div t-if="!state.messages.length" class="text-muted text-center mt-4">
-                    Start the conversation by writing a message.
-                </div>
-                <AiMessage
-                    t-foreach="visibleMessages()"
-                    t-as="message"
-                    t-key="message.id"
-                    message="message"
-                    toolResults="toolResults()"
-                    onRetry.bind="retry"
-                />
-                <div
-                    t-if="state.loading"
-                    class="o_ai_conversation_loading text-muted"
-                    role="status"
-                >
-                    <i
-                    class="fa fa-circle-o-notch fa-spin"
-                    role="img"
-                    aria-hidden="true"
-                />
-                    Thinking…
-                </div>
+                <i class="fa fa-circle-o-notch fa-spin" role="img" aria-hidden="true" />
+                Thinking…
             </div>
             <div
-                t-if="state.error"
+                t-if="thread.aiError"
                 class="alert alert-danger mx-3 mb-2"
                 role="alert"
-                t-out="state.error"
+                t-out="thread.aiError"
             />
-            <div class="o_ai_conversation_composer d-flex gap-2 p-3 border-top">
-                <textarea
-                    class="form-control"
-                    rows="2"
-                    placeholder="Write a message…"
-                    t-model="state.input"
-                    t-att-disabled="state.loading"
-                    t-on-keydown="onKeydown"
-                />
-                <button
-                    type="button"
-                    class="btn btn-primary align-self-end"
-                    t-att-disabled="!canSend()"
-                    t-on-click="() => this.send()"
-                >
-                    Send
-                </button>
-            </div>
+            <Composer
+                composer="thread.composer"
+                mode="'extended'"
+                type="'message'"
+                allowUpload="false"
+                showFullComposer="false"
+                placeholder.translate="Write a message…"
+            />
         </div>
     </t>
 </templates>

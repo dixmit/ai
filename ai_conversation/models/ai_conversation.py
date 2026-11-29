@@ -251,11 +251,6 @@ class AiConversation(models.Model):
             "params": {"conversation_id": self.id},
         }
 
-    def get_ai_messages(self):
-        """Messages of the conversation for the chat widget."""
-        self.ensure_one()
-        return [message._ai_to_dict() for message in self._ai_get_messages()]
-
     def _ai_build_history(self):
         """Messages in the format of the provider, truncated by the bot."""
         self.ensure_one()
