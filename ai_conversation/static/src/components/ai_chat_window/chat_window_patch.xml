@@ -5,4 +5,16 @@
             <AiThreadStatus t-if="thread.isAiConversation" thread="thread" />
         </xpath>
     </t>
+    <t t-inherit="mail.ChatWindow.headerContent" t-inherit-mode="extension">
+        <xpath expr="//div[@t-if='!state.editingName']" position="after">
+            <span
+                t-if="thread?.isAiConversation"
+                class="o_ai_conversation_badge badge text-bg-primary flex-shrink-0 overflow-visible me-1"
+                title="This conversation is with an AI"
+            >
+                <i class="fa fa-magic" role="img" aria-hidden="true" />
+                AI
+            </span>
+        </xpath>
+    </t>
 </templates>

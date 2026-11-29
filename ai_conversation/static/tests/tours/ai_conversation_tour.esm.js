@@ -50,6 +50,10 @@ registry.category("web_tour.tours").add("ai_conversation_chatter_tour", {
             content: "The conversation opens in a chat window",
             trigger: WINDOW,
         },
+        {
+            content: "The chat window shows that it is an AI",
+            trigger: `${WINDOW} .o_ai_conversation_badge:contains('AI')`,
+        },
         ...send(WINDOW, "Hello", "Hello"),
         {
             content: "The message of the user is displayed too",
