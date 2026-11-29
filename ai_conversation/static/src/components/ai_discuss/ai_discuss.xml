@@ -6,7 +6,7 @@
                 <div class="d-flex align-items-center gap-2 p-2">
                     <h5 class="flex-grow-1 mb-0">Conversations</h5>
                     <select
-                        t-if="!isRecordMode() and state.bots.length > 1"
+                        t-if="state.bots.length > 1"
                         class="o_ai_conversation_bot_select form-select form-select-sm w-auto"
                         t-model="state.botId"
                         aria-label="Bot"
@@ -19,18 +19,7 @@
                             t-out="bot.name"
                         />
                     </select>
-                    <Dropdown t-if="hasChoice()" items="newItems()">
-                        <button
-                            type="button"
-                            class="o_ai_conversation_new btn btn-primary btn-sm"
-                            title="New conversation"
-                            aria-label="New conversation"
-                        >
-                            <i class="fa fa-plus" role="img" aria-hidden="true" />
-                        </button>
-                    </Dropdown>
                     <button
-                        t-else=""
                         type="button"
                         class="o_ai_conversation_new btn btn-primary btn-sm"
                         title="New conversation"
@@ -73,7 +62,7 @@
                                 />
                                 <div class="text-muted small text-truncate">
                                     <a
-                                    t-if="!isRecordMode() and conversation.res_model"
+                                    t-if="conversation.res_model"
                                     href="#"
                                     t-on-click.prevent="(ev) => this.openRecord(ev, conversation)"
                                     t-out="conversation.res_name"

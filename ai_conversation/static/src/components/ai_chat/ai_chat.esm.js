@@ -1,4 +1,5 @@
 import {Component, onWillStart, useEffect, useState} from "@odoo/owl";
+import {AiThreadStatus} from "../ai_chat_window/ai_thread_status.esm";
 import {Composer} from "@mail/core/common/composer";
 import {Thread} from "@mail/core/common/thread";
 import {useService} from "@web/core/utils/hooks";
@@ -11,7 +12,7 @@ import {useService} from "@web/core/utils/hooks";
  */
 export class AiChat extends Component {
     static template = "ai_conversation.AiChat";
-    static components = {Thread, Composer};
+    static components = {Thread, Composer, AiThreadStatus};
     static props = {
         conversationId: Number,
         onMessagesChanged: {type: Function, optional: true},

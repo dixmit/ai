@@ -2,15 +2,70 @@
 <templates xml:space="preserve">
     <t t-inherit="mail.Chatter" t-inherit-mode="extension">
         <xpath expr="//span[hasclass('o-mail-Chatter-topbarGrow')]" position="before">
-            <button
+            <Dropdown
                 t-if="showAiConversationButton()"
-                class="o_ai_conversation_chatter_button btn btn-secondary text-nowrap ms-1"
-                t-att-class="{'my-2': !props.compactHeight}"
-                t-on-click="onClickAiConversation"
+                position="'bottom-start'"
+                onStateChanged.bind="onAiMenuStateChanged"
+                menuClass="'o_ai_conversation_menu'"
             >
-                <i class="fa fa-magic" role="img" aria-hidden="true" />
-                AI
-            </button>
+                <button
+                    class="o_ai_conversation_chatter_button btn btn-secondary text-nowrap ms-1"
+                    t-att-class="{'my-2': !props.compactHeight}"
+                >
+                    <i class="fa fa-magic" role="img" aria-hidden="true" />
+                    AI
+                </button>
+                <t t-set-slot="content">
+                    <div class="px-3 py-1">
+                        <input
+                            type="search"
+                            class="o_ai_conversation_search form-control form-control-sm"
+                            placeholder="Search conversations…"
+                            aria-label="Search conversations"
+                            t-model="aiState.search"
+                        />
+                    </div>
+                    <DropdownItem
+                        t-foreach="aiVisibleConversations()"
+                        t-as="conversation"
+                        t-key="conversation.id"
+                        class="'o_ai_conversation_item'"
+                        onSelected="() => this.onClickAiConversation(conversation)"
+                    >
+                        <span
+                            class="o_ai_conversation_item_name fw-bold"
+                            t-out="conversation.name"
+                        />
+                        <span class="text-muted small">
+                            <t t-out="conversation.bot_id[1]" />
+                            ·
+                            <t t-out="aiFormatDate(conversation)" />
+                        </span>
+                    </DropdownItem>
+                    <div
+                        t-if="!aiVisibleConversations().length"
+                        class="text-muted text-center px-3 py-2"
+                    >
+                        No conversations.
+                    </div>
+                    <hr class="dropdown-divider" />
+                    <DropdownItem
+                        t-foreach="aiState.options"
+                        t-as="option"
+                        t-key="option.context_id"
+                        class="'o_ai_conversation_new'"
+                        onSelected="() => this.onClickAiNew(aiState.options.length > 1 ? option.context_id : null)"
+                    >
+                        <i class="fa fa-plus me-1" role="img" aria-hidden="true" />
+                        <t t-if="aiState.options.length > 1">
+                            New conversation: <t t-out="option.name" /> (<t
+                            t-out="option.bot_name"
+                        />)
+                        </t>
+                        <t t-else="">New conversation</t>
+                    </DropdownItem>
+                </t>
+            </Dropdown>
         </xpath>
     </t>
 </templates>

@@ -3,20 +3,7 @@
     <t t-name="ai_conversation.AiChat">
         <div class="o_ai_conversation_chat d-flex flex-column h-100">
             <Thread thread="thread" messageActions="false" showEmptyMessage="false" />
-            <div
-                t-if="thread.aiLoading"
-                class="o_ai_conversation_loading text-muted px-3 pb-2"
-                role="status"
-            >
-                <i class="fa fa-circle-o-notch fa-spin" role="img" aria-hidden="true" />
-                Thinking…
-            </div>
-            <div
-                t-if="thread.aiError"
-                class="alert alert-danger mx-3 mb-2"
-                role="alert"
-                t-out="thread.aiError"
-            />
+            <AiThreadStatus thread="thread" />
             <Composer
                 composer="thread.composer"
                 mode="'extended'"

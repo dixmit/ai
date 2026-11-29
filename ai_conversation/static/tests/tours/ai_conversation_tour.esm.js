@@ -1,6 +1,6 @@
 import {registry} from "@web/core/registry";
 
-const DIALOG = ".o_ai_conversation_dialog";
+const WINDOW = ".o-mail-ChatWindow";
 
 function send(container, text, answer) {
     return [
@@ -9,17 +9,26 @@ function send(container, text, answer) {
             trigger: `${container} .o-mail-Composer-input`,
             run: `edit ${text}`,
         },
-        {
-            content: "Send it",
-            trigger: `${container} button:contains('Send'):enabled`,
-            run: "click",
-        },
+        // The compact composer of the chat window has no button: Enter sends
+        container === WINDOW
+            ? {
+                  content: "Send it",
+                  trigger: `${container} .o-mail-Composer-input`,
+                  run: "press Enter",
+              }
+            : {
+                  content: "Send it",
+                  trigger: `${container} button:contains('Send'):enabled`,
+                  run: "click",
+              },
         {
             content: `The answer of the bot to ${text} is displayed`,
             trigger: `${container} .o-mail-Message-richBody:contains('This is a demo response to the prompt: ${answer}')`,
         },
     ];
 }
+
+const MENU = ".o_ai_conversation_menu";
 
 registry.category("web_tour.tours").add("ai_conversation_chatter_tour", {
     steps: () => [
@@ -28,37 +37,65 @@ registry.category("web_tour.tours").add("ai_conversation_chatter_tour", {
             trigger: ".o_ai_conversation_chatter_button",
             run: "click",
         },
-        ...send(DIALOG, "Hello", "Hello"),
+        {
+            content: "There are no conversations yet",
+            trigger: `${MENU}:contains('No conversations')`,
+        },
+        {
+            content: "Start a conversation about the record",
+            trigger: `${MENU} .o_ai_conversation_new`,
+            run: "click",
+        },
+        {
+            content: "The conversation opens in a chat window",
+            trigger: WINDOW,
+        },
+        ...send(WINDOW, "Hello", "Hello"),
         {
             content: "The message of the user is displayed too",
-            trigger: `${DIALOG} .o-mail-Message:contains('Hello')`,
+            trigger: `${WINDOW} .o-mail-Message:contains('Hello')`,
+        },
+        {
+            content: "Open the menu again",
+            trigger: ".o_ai_conversation_chatter_button",
+            run: "click",
         },
         {
             content: "The conversation is titled with its first message",
-            trigger: `${DIALOG} .o_ai_conversation_item_name:contains('Hello')`,
+            trigger: `${MENU} .o_ai_conversation_item_name:contains('Hello')`,
         },
         {
             content: "Start another conversation about the record",
-            trigger: `${DIALOG} .o_ai_conversation_new`,
+            trigger: `${MENU} .o_ai_conversation_new`,
             run: "click",
         },
         {
             content: "The new conversation is empty",
-            trigger: `${DIALOG} .o_ai_conversation_chat:not(:has(.o-mail-Message))`,
+            trigger: `${WINDOW}:not(:has(.o-mail-Message))`,
         },
-        ...send(DIALOG, "Second", "Second"),
+        ...send(WINDOW, "Second", "Second"),
+        {
+            content: "Open the menu again",
+            trigger: ".o_ai_conversation_chatter_button",
+            run: "click",
+        },
+        {
+            content: "Search for the first conversation",
+            trigger: `${MENU} .o_ai_conversation_search`,
+            run: "edit Hello",
+        },
+        {
+            content: "The other conversation is filtered out",
+            trigger: `${MENU}:not(:has(.o_ai_conversation_item_name:contains('Second')))`,
+        },
         {
             content: "Open the first conversation again",
-            trigger: `${DIALOG} .o_ai_conversation_item:has(.o_ai_conversation_item_name:contains('Hello'))`,
+            trigger: `${MENU} .o_ai_conversation_item:has(.o_ai_conversation_item_name:contains('Hello'))`,
             run: "click",
         },
         {
             content: "Its messages are displayed",
-            trigger: `${DIALOG} .o-mail-Message-richBody:contains('prompt: Hello')`,
-        },
-        {
-            content: "The messages of the other conversation are not",
-            trigger: `${DIALOG}:not(:has(.o-mail-Message-richBody:contains('prompt: Second')))`,
+            trigger: `${WINDOW} .o-mail-Message-richBody:contains('prompt: Hello')`,
         },
     ],
 });
@@ -71,23 +108,23 @@ registry.category("web_tour.tours").add("ai_conversation_choice_tour", {
             run: "click",
         },
         {
-            content: "Choose how to start a new conversation",
-            trigger: `${DIALOG} .o_ai_conversation_new`,
-            run: "click",
-        },
-        {
             content: "Start it with the specialist",
-            trigger: ".o-dropdown--menu .o-dropdown-item:contains('Specialist')",
+            trigger: `${MENU} .o_ai_conversation_new:contains('Specialist')`,
             run: "click",
         },
         {
-            content: "The new conversation is the active one, with the chosen bot",
-            trigger: `${DIALOG} .o_ai_conversation_item_active:contains('Specialist Bot')`,
+            content: "The chat window opens",
+            trigger: WINDOW,
         },
-        ...send(DIALOG, "Hi", "Hi"),
+        ...send(WINDOW, "Hi", "Hi"),
+        {
+            content: "Open the menu again",
+            trigger: ".o_ai_conversation_chatter_button",
+            run: "click",
+        },
         {
             content: "The conversation is titled and keeps its bot",
-            trigger: `${DIALOG} .o_ai_conversation_item_active:contains('Hi'):contains('Specialist Bot')`,
+            trigger: `${MENU} .o_ai_conversation_item:contains('Hi'):contains('Specialist Bot')`,
         },
     ],
 });

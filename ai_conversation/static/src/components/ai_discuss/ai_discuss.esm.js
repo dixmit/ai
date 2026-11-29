@@ -1,6 +1,5 @@
 import {Component, onWillStart, useState} from "@odoo/owl";
 import {AiChat} from "../ai_chat/ai_chat.esm";
-import {Dropdown} from "@web/core/dropdown/dropdown";
 import {deserializeDateTime} from "@web/core/l10n/dates";
 import {useService} from "@web/core/utils/hooks";
 import {user} from "@web/core/user";
@@ -16,15 +15,12 @@ const FIELDS = [
 
 /**
  * Discuss-like layout: the conversations of the user in a sidebar and the chat
- * of the selected one. Without ``resModel`` and ``resId`` it lists all the
- * conversations of the user, otherwise only the ones about that record.
+ * of the selected one.
  */
 export class AiDiscuss extends Component {
     static template = "ai_conversation.AiDiscuss";
-    static components = {AiChat, Dropdown};
+    static components = {AiChat};
     static props = {
-        resModel: {type: String, optional: true},
-        resId: {type: Number, optional: true},
         conversationId: {type: Number, optional: true},
     };
 
@@ -35,28 +31,17 @@ export class AiDiscuss extends Component {
             conversations: [],
             bots: [],
             botId: false,
-            options: [],
             activeId: this.props.conversationId || false,
             search: "",
             ready: false,
         });
         onWillStart(async () => {
-            if (this.isRecordMode()) {
-                this.state.options = await this.orm.call(
-                    this.props.resModel,
-                    "get_ai_conversation_options",
-                    [[this.props.resId]]
-                );
-            } else {
-                this.state.bots = await this.orm.searchRead(
-                    "ai.conversation.bot",
-                    [],
-                    ["name"]
-                );
-                this.state.botId = this.state.bots.length
-                    ? this.state.bots[0].id
-                    : false;
-            }
+            this.state.bots = await this.orm.searchRead(
+                "ai.conversation.bot",
+                [],
+                ["name"]
+            );
+            this.state.botId = this.state.bots.length ? this.state.bots[0].id : false;
             await this.loadConversations();
             if (!this.state.activeId && this.state.conversations.length) {
                 this.state.activeId = this.state.conversations[0].id;
@@ -65,19 +50,8 @@ export class AiDiscuss extends Component {
         });
     }
 
-    isRecordMode() {
-        return Boolean(this.props.resModel && this.props.resId);
-    }
-
     domain() {
-        const domain = [["user_id", "=", user.userId]];
-        if (this.isRecordMode()) {
-            domain.push(
-                ["res_model", "=", this.props.resModel],
-                ["res_id", "=", this.props.resId]
-            );
-        }
-        return domain;
+        return [["user_id", "=", user.userId]];
     }
 
     async loadConversations() {
@@ -90,8 +64,8 @@ export class AiDiscuss extends Component {
     }
 
     /**
-     * Conversations matching the search, in groups: in the full page the ones
-     * about a record are apart from the general ones.
+     * Conversations matching the search, in groups: the ones about a record
+     * are apart from the general ones.
      */
     groups() {
         const search = this.state.search.trim().toLowerCase();
@@ -99,9 +73,6 @@ export class AiDiscuss extends Component {
             (conversation) =>
                 !search || (conversation.name || "").toLowerCase().includes(search)
         );
-        if (this.isRecordMode()) {
-            return items.length ? [{key: "all", label: false, items}] : [];
-        }
         const general = items.filter((conversation) => !conversation.res_model);
         const linked = items.filter((conversation) => conversation.res_model);
         return [
@@ -119,30 +90,7 @@ export class AiDiscuss extends Component {
         this.state.activeId = conversation.id;
     }
 
-    /**
-     * With several contexts for the record the user chooses one from a menu.
-     */
-    hasChoice() {
-        return this.isRecordMode() && this.state.options.length > 1;
-    }
-
-    newItems() {
-        return this.state.options.map((option) => ({
-            label: `${option.name} (${option.bot_name})`,
-            onSelected: () => this.onNew(option.context_id),
-        }));
-    }
-
-    async createConversation(contextId) {
-        if (this.isRecordMode()) {
-            const result = await this.orm.call(
-                this.props.resModel,
-                "action_open_ai_conversation",
-                [[this.props.resId]],
-                {force_new: true, context_id: contextId || null}
-            );
-            return result.conversation_id;
-        }
+    async createConversation() {
         const [conversationId] = await this.orm.create("ai.conversation", [
             {bot_id: Number(this.state.botId)},
         ]);
@@ -150,14 +98,11 @@ export class AiDiscuss extends Component {
     }
 
     canCreate() {
-        if (this.isRecordMode()) {
-            return this.state.options.length > 0;
-        }
         return Boolean(this.state.botId);
     }
 
-    async onNew(contextId) {
-        this.state.activeId = await this.createConversation(contextId);
+    async onNew() {
+        this.state.activeId = await this.createConversation();
         await this.loadConversations();
     }
 

@@ -18,4 +18,13 @@ patch(Composer.prototype, {
             Boolean(thread && thread.isAiConversation && thread.aiLoading)
         );
     },
+
+    // The files are not sent to the bots
+    get allowUpload() {
+        const thread = this.props.composer.thread;
+        if (thread && thread.isAiConversation) {
+            return false;
+        }
+        return super.allowUpload;
+    },
 });

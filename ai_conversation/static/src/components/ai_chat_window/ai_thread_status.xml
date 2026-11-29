@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-name="ai_conversation.AiThreadStatus">
+        <div
+            t-if="props.thread.aiLoading"
+            class="o_ai_conversation_loading text-muted px-3 pb-2"
+            role="status"
+        >
+            <i class="fa fa-circle-o-notch fa-spin" role="img" aria-hidden="true" />
+            Thinking…
+        </div>
+        <div
+            t-if="props.thread.aiError"
+            class="alert alert-danger mx-3 mb-2"
+            role="alert"
+            t-out="props.thread.aiError"
+        />
+    </t>
+</templates>

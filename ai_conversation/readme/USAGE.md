@@ -16,10 +16,11 @@ records.
 ## Conversations about a record
 
 On a record of a model with a context, an *AI* button appears in the topbar of
-the chatter. It opens a dialog with the same sidebar, restricted to your
-conversations about that record: resume the last one, switch to another, or
-start a new one. If several bots can talk about the record, the *+* button
-lets you choose which one to start the conversation with. The data of the record is sent to the AI on every turn, as you
+the chatter. It lists your conversations about that record, with a search box:
+click one to resume it or start a new one. The conversation opens in the chat
+window at the bottom of the screen, so you can keep working on the record. If
+several bots can talk about the record, you choose which one to start the
+conversation with. Chat windows are not restored when the page is reloaded. The data of the record is sent to the AI on every turn, as you
 can read it, and it is never stored in the conversation.
 
 ## Developers
