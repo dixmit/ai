@@ -33,28 +33,80 @@ Ai Oca Mcp
 |badge1| |badge2| |badge3| |badge4| |badge5|
 
 This module exposes Odoo AI tools as an MCP (Model Context Protocol)
-server, allowing external AI clients such as n8n or custom agents to
-call Odoo functions via the standardized MCP protocol. Authentication is
-handled via per-client API keys.
+server, allowing external AI clients such as n8n, Claude or custom
+agents to call Odoo functions via the standardized MCP protocol.
 
-Note: Claude Desktop requires OAuth 2.0, which is not supported directly
-by this module. An extension could be required.
+Two ways to connect:
+
+- **Personal keys**, for programs that send a Bearer token: n8n,
+  scripts, Claude Desktop through a proxy. A key expires (90 days by
+  default), can be revoked at once, and is kept only as a hash.
+- **OAuth 2.1**, for clients that only support it, such as claude.ai.
+  Clients register themselves, an administrator approves them, and each
+  person approves their own connection. It is enabled server by server.
+
+Safeguards:
+
+- Limits on the calls per minute of each key or connection, on the size
+  of an answer, and on the networks that may reach the endpoints.
+- Tools that need approval: the call is stored and only runs once the
+  person has confirmed what it would do.
+- Every call is logged, with the key or the connection it came through.
 
 **Table of contents**
 
 .. contents::
    :local:
 
+Configuration
+=============
+
+Go to ``Settings > MCP Server`` (in Developer mode) to set:
+
+- **Allowed networks**: addresses or networks (CIDR) that may reach the
+  MCP endpoints, separated by commas or spaces. Empty means everybody. A
+  list with no valid entry lets nobody in. Behind a reverse proxy,
+  enable Odoo's ``proxy_mode`` so the client address is the real one.
+
+- **Calls per minute**: of each key or connection (60 by default, 0 for
+  no limit).
+
+- **Largest answer**: characters a tool may answer (20000 by default, 0
+  for no limit). A larger answer is refused and nothing the tool did is
+  kept.
+
+- **Log retention**: days the log of the calls is kept (90 by default, 0
+  to keep it forever).
+
+To use OAuth, the system parameter ``web.base.url`` must be the public
+``https`` address of Odoo: it is the issuer and the base of every
+endpoint.
+
 Usage
 =====
+
+Create a server and a key
+-------------------------
 
 - Access in Developer mode
 - Go to ``AI > MCP Server``
 - Create a new MCP Server and add the ``generic`` tools you want to
   expose
-- Click **Add Key** to generate a new API key for a client — the key is
-  only shown once
+- Click **Add Key**, set when it expires and press **Generate Key**. The
+  key is shown once, in a notification: copy it then. It is not kept
+  anywhere, so it cannot be recovered: if it is lost, expire it and make
+  another
 - Use the provided URL and the generated key to configure your AI client
+
+To limit what the AI can do through a server, create an
+``AI > AI Scope`` and choose it in the **AI Scope** field of the server:
+the tools that go beyond its ceiling are not offered, and the groups of
+the person are reduced to those of the scope. Only administrators see
+and change it.
+
+Each client should have its own key. A key can be expired from the
+server form by its owner or by an administrator, and stops working at
+once.
 
 Connecting from n8n
 -------------------
@@ -63,7 +115,42 @@ Use the MCP node with:
 
 - **URL**: the value shown in the ``URL`` field
 - **Authentication**: Bearer Token
-- **Token**: the generated API key
+- **Token**: the generated key
+
+Connecting with OAuth (claude.ai and similar)
+---------------------------------------------
+
+- Mark **Allow OAuth** on the MCP Server
+- Add the server URL as a custom connector in the client
+- The client registers itself (clients can only register while a server
+  allows OAuth, and a few at a time per address) and sends the person to
+  Odoo to log in
+- A client that is not approved yet shows a page: an administrator
+  approves it there and goes on, and anybody else asks one and presses
+  **Try again**. It can also be done in ``AI > MCP OAuth Clients``. A
+  client can be rejected later, which ends all its connections
+- The person presses **Allow**. If the client does not say which server
+  it is for (n8n does not), the person chooses it, from the servers that
+  allow OAuth
+- Each person can see and end their connections in
+  ``AI > MCP OAuth Connections``; administrators see all of them
+
+Clients are public (PKCE with S256, no secret). Access tokens last one
+hour and refresh tokens thirty days; every refresh gives new ones. If an
+old refresh token is used again, the connection ends and the client must
+be authorized again.
+
+Tools that need approval
+------------------------
+
+On the server, set **Tools Needing Approval** (among its tools). A call
+to one of them answers with what it would do and a token instead of
+running. The client must show that to the person and, only if they say
+yes, call ``confirm_action`` with the token. The token works once, for
+the same key or connection, for 15 minutes.
+
+The approval is given in the conversation of the AI client: it relies on
+the client showing the call to the person, not on an Odoo screen.
 
 Tool limitations
 ----------------
@@ -71,12 +158,24 @@ Tool limitations
 Only tools of kind ``generic`` are supported. Tools requiring a record
 context (``generic_model``, ``record``) cannot be used via MCP.
 
-Security
---------
+Audit
+-----
 
-Each client should have its own API key. Keys can be expired
-individually from the server form or from ``AI > MCP Server Log`` to
-audit all calls.
+``AI > MCP Server Log`` lists the calls with the key or connection they
+came through.
+
+Known issues / Roadmap
+======================
+
+- Keys created before 19.0 were hashed with a plain sha256 and cannot be
+  recognized any more: make new ones.
+- The ``/mcp/<key>`` endpoint now answers 401 (with the discovery
+  header) to a wrong or expired key, where it used to answer 200 with a
+  JSON-RPC error.
+- There are no OAuth scopes: a connection acts with all the rights of
+  the person, at the server it was made for.
+- Notifications that tell a client the list of tools changed are not
+  sent.
 
 Bug Tracker
 ===========
