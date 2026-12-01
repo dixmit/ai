@@ -8,7 +8,6 @@ from odoo import api, fields, models, tools
 
 
 class McpServerKey(models.Model):
-
     _name = "mcp.server.key"
     _description = "Mcp Server Key"
 
@@ -29,11 +28,9 @@ class McpServerKey(models.Model):
                 "expired_on": fields.Datetime.now(),
             }
         )
-        self._get_mcp_server_by_key.clear_cache(self)
+        self.env.registry.clear_cache()
 
-    _sql_constraints = [
-        ("key_uniq", "unique(hashed_key)", "The key must be unique"),
-    ]
+    _key_uniq = models.Constraint("unique(hashed_key)", "The key must be unique")
 
     @api.model
     def _hash_key(self, key):
