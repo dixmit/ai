@@ -10,6 +10,10 @@ patch(Thread.prototype, {
         super.setup(...arguments);
         this.aiLoading = fields.Attr(false);
         this.aiError = fields.Attr(false);
+        // Record of the conversation, to go back to it
+        this.ai_res_model = fields.Attr(false);
+        this.ai_res_id = fields.Attr(false);
+        this.ai_res_name = fields.Attr(false);
     },
 
     get isAiConversation() {

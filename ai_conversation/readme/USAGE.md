@@ -20,7 +20,7 @@ the chatter. It lists your conversations about that record, with a search box:
 click one to resume it or start a new one. The conversation opens in the chat
 window at the bottom of the screen, so you can keep working on the record. If
 several bots can talk about the record, you choose which one to start the
-conversation with. Chat windows are not restored when the page is reloaded. The data of the record is sent to the AI on every turn, as you
+conversation with. The header of the chat window has a button to go back to the record. Chat windows are not restored when the page is reloaded. The data of the record is sent to the AI on every turn, as you
 can read it, and it is never stored in the conversation.
 
 ## Developers

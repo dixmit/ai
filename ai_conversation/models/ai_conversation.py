@@ -110,6 +110,21 @@ class AiConversation(models.Model):
         # of the bot are enforced by its record rules.
         self.bot_id.check_access("read")
 
+    def _thread_to_store(self, store, fields, *, request_list=None):
+        result = super()._thread_to_store(store, fields, request_list=request_list)
+        # The chat window links to the record of the conversation
+        for conversation in self:
+            store.add_records_fields(
+                conversation,
+                {
+                    "ai_res_model": conversation.res_model or False,
+                    "ai_res_id": conversation.res_id or False,
+                    "ai_res_name": conversation.res_name or False,
+                },
+                as_thread=True,
+            )
+        return result
+
     # Message helpers
 
     def _get_message_create_valid_field_names(self):
