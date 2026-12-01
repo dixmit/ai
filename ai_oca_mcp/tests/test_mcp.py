@@ -14,6 +14,7 @@ class TestMcp(HttpCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.env = cls.env(context=dict(cls.env.context, tracking_disable=True))
         cls.server = cls.env["mcp.server"].create(
             {
                 "name": "Test Server",
@@ -22,11 +23,11 @@ class TestMcp(HttpCase):
         )
         wizard = (
             cls.env["mcp.server.key.add"]
+            .with_user(cls.env.ref("base.user_admin"))
             .with_context(default_server_id=cls.server.id)
             .create({"name": "Test Key"})
         )
-        wizard.generate_key()
-        cls.security_key = wizard.key
+        cls.security_key = wizard.generate_key()["params"]["message"]
 
     @mute_logger("odoo.http")
     def test_no_authorization(self):
@@ -58,7 +59,8 @@ class TestMcp(HttpCase):
                 "Authorization": "Bearer wrong",
             },
         )
-        self.assertEqual(request.status_code, 200)
+        self.assertEqual(request.status_code, 401)
+        self.assertIn("resource_metadata", request.headers["WWW-Authenticate"])
         response = json.loads(request.content.decode("utf-8"))
         self.assertIn("error", response)
 
@@ -236,11 +238,7 @@ class TestMcp(HttpCase):
         key = self.env["mcp.server.key"].create(
             {"name": "Plain Key", "server_id": self.server.id, "user_id": user.id}
         )
-        security_key = "plain-user-security-key"
-        key.hashed_key = key._hash_key(security_key)
-        # Refresh the cached key lookup so the new key is resolvable.
-        self.env.registry.clear_cache()
-        return security_key
+        return key._generate_secret()
 
     def test_list_tools_non_admin_user(self):
         """A key owned by a plain internal user (no ir.model access) must still
@@ -337,7 +335,7 @@ class TestMcp(HttpCase):
                     "Authorization": f"Bearer {self.security_key}",
                 },
             )
-        self.assertEqual(request.status_code, 200)
+        self.assertEqual(request.status_code, 401)
         response = json.loads(request.content.decode("utf-8"))
         self.assertNotIn("result", response)
         self.assertIn("error", response)
