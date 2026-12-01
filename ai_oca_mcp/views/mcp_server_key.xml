@@ -12,7 +12,7 @@
                         type="object"
                         string="Expire Key"
                         class="oe_highlight"
-                        invisible="state != 'active'"
+                        invisible="state == 'expired'"
                     />
                     <field name="state" widget="statusbar" />
                 </header>
@@ -40,7 +40,7 @@
                     type="object"
                     string="Expire Key"
                     class="oe_highlight"
-                    invisible="state != 'active'"
+                    invisible="state == 'expired'"
                 />
             </list>
         </field>

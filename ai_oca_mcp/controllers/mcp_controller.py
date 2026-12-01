@@ -45,29 +45,27 @@ class McpController(http.Controller):
                     "error": {"code": -32000, "message": "Connection failed"},
                 }
             )
-        mcp_server_key = request.env["mcp.server.key"].sudo().browse(server_id)
-        mcp_server_key = mcp_server_key.with_user(mcp_server_key.user_id.id)
+        server = request.env["mcp.server.key"].sudo().browse(server_id)
+        server = server.with_user(server.user_id.id)
         method = payload.get("method")
         if method == "initialize":
-            result = {
-                "protocolVersion": "2025-03-26",
-                "capabilities": {"tools": {}},
-                "serverInfo": {"name": "odoo-mcp", "version": "0.1.0"},
-                "instructions": mcp_server_key.server_id._get_instructions(),
-            }
             return request.make_json_response(
                 {
                     "jsonrpc": "2.0",
                     "id": payload.get("id"),
-                    "result": result,
+                    "result": {
+                        "protocolVersion": "2025-03-26",
+                        "capabilities": {"tools": {"listChanged": True}},
+                        "serverInfo": {"name": "odoo-mcp", "version": "0.1.0"},
+                    },
                 }
             )
 
         if method == "tools/list":
-            return request.make_json_response(mcp_server_key._tools_list(payload))
+            return request.make_json_response(server._tools_list(payload))
 
         if method == "tools/call":
-            return request.make_json_response(mcp_server_key._tools_call(payload))
+            return request.make_json_response(server._tools_call(payload))
 
         return request.make_json_response(
             {
