@@ -6,8 +6,18 @@ def _resolve(value, tool):
     return value or {}
 
 
+# What a tool may need to do, from the least to the most. "method" is apart: it
+# runs code that the other three do not describe.
+NEEDS = ("read", "write", "delete", "method")
+
+
 def aitool(
-    input_schema=None, output_schema=None, required_inputs=None, *, function=None
+    input_schema=None,
+    output_schema=None,
+    required_inputs=None,
+    *,
+    function=None,
+    need=None,
 ):
     """Declare a method as an AI tool.
 
@@ -21,7 +31,13 @@ def aitool(
     ``{"input": ..., "required": [...], "output": ...}``, the same three things.
     It is found by name when the tool is described, so another module can
     override it.
+
+    ``need`` says what the tool does to the data (one of ``NEEDS``), so that a
+    scope that only lets the AI read can leave it out. Without it the tool is not
+    limited by the ceiling of a scope.
     """
+    if need is not None and need not in NEEDS:
+        raise ValueError(f"need must be one of {NEEDS}, not {need!r}")
 
     def schema(tool):
         if function:
@@ -32,4 +48,8 @@ def aitool(
             "output": _resolve(output_schema, tool),
         }
 
-    return attrsetter("_ai_tool", schema)
+    def decorate(method):
+        attrsetter("_ai_tool", schema)(method)
+        return attrsetter("_ai_need", need)(method)
+
+    return decorate

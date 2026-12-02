@@ -145,6 +145,22 @@ combined with the other arguments.
                "output": {},
            }
 
+AI calls
+--------
+
+Every tool runs through ``ai.tool._execute_tool`` and
+``_get_tool_definition``, which mark the environment as an AI call, with
+the context key ``ai_call``. While it is marked,
+``res.users._get_group_ids()`` goes through the hook
+``_ai_restrict_group_ids()``, so another module can give the AI fewer
+groups than the person has. The caches that depend on the groups of the
+user (model access and record rules) are kept apart from those of the
+person. The hook returns every group by default.
+
+A caller can narrow a call with scopes by putting their ids in the
+context key ``ai_scope_ids``. The key only narrows: it never gives what
+the person does not have.
+
 Bug Tracker
 ===========
 
