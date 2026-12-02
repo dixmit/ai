@@ -23,6 +23,15 @@ class McpServer(models.Model):
     tool_ids = fields.Many2many(
         "ai.tool", string="Tools", domain=[("kind", "=", "generic")]
     )
+    scope_id = fields.Many2one(
+        "ai.scope",
+        string="AI Scope",
+        ondelete="restrict",
+        groups="base.group_system",
+        help="What the AI may do through this server, whoever connects: the tools "
+        "above the ceiling of the scope are not offered, and the groups of the "
+        "person are reduced to those of the scope.",
+    )
     url = fields.Char(
         compute="_compute_url",
         groups="base.group_system",

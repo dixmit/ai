@@ -47,6 +47,7 @@
                             widget="many2many_tags"
                             domain="[('id', 'in', tool_ids)]"
                         />
+                        <field name="scope_id" />
                         <field name="allow_oauth" />
                     </group>
                     <notebook>

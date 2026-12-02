@@ -8,6 +8,11 @@
   cannot be recovered: if it is lost, expire it and make another
 - Use the provided URL and the generated key to configure your AI client
 
+To limit what the AI can do through a server, create an `AI > AI Scope` and choose it in
+the **AI Scope** field of the server: the tools that go beyond its ceiling are not offered,
+and the groups of the person are reduced to those of the scope. Only administrators see
+and change it.
+
 Each client should have its own key. A key can be expired from the server form
 by its owner or by an administrator, and stops working at once.
 

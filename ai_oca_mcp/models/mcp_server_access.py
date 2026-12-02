@@ -39,10 +39,20 @@ class McpServerAccess(models.AbstractModel):
     def _access_vals(self):
         return {self._access_field: self.id}
 
+    def _bound(self, tools):
+        """The tools as this credential uses them: as its user, and within the AI
+        scope of the server, if it has one."""
+        # The user may not see all of ir.model, nor read the scope: sudo for it.
+        tools = tools.with_user(self.env.user)
+        scope = self.sudo().server_id.scope_id
+        if scope:
+            tools = tools.with_context(ai_scope_ids=scope.ids)
+        return tools
+
     def _tools_list(self, payload):
         server = self.sudo().server_id
-        # The tools are read as the user: they may not see all of ir.model.
-        tools = server.tool_ids.with_user(self.env.user)
+        # Only the tools the scope lets the AI use.
+        tools = self._bound(server.tool_ids).filtered(lambda t: t._ai_allowed())
         result = [tool._get_tool_definition() for tool in tools]
         if server.confirm_tool_ids:
             result.append(self._confirm_definition())
@@ -104,7 +114,11 @@ class McpServerAccess(models.AbstractModel):
         if not tool:
             self._add_log(**log_vals, error="Tool not found")
             return self._error(payload, "Unknown tool")
-        tool = tool.with_user(self.env.user)
+        tool = self._bound(tool)
+        if not tool._ai_allowed():
+            # Not offered by tools/list either: it looks like any unknown tool.
+            self._add_log(**log_vals, error="Tool not allowed by the AI scope")
+            return self._error(payload, "Unknown tool")
         if tool in server.confirm_tool_ids:
             return self._ask_approval(payload, tool, arguments, log_vals)
         return self._run_tool(payload, tool, arguments, log_vals)
@@ -177,6 +191,11 @@ class McpServerAccess(models.AbstractModel):
         if tool not in server.tool_ids or tool not in server.confirm_tool_ids:
             self._add_log(**log_vals, error="Tool no longer available")
             return self._error(payload, "Unknown tool")
+        # The scope may have changed since the person was asked.
+        tool = self._bound(tool)
+        if not tool._ai_allowed():
+            self._add_log(**log_vals, error="Tool not allowed by the AI scope")
+            return self._error(payload, "Unknown tool")
         # An empty Json field reads back as False.
         arguments = approval.arguments or {}
         log_vals = {
@@ -185,9 +204,7 @@ class McpServerAccess(models.AbstractModel):
                 {"name": tool.name, "arguments": arguments, "approved": True}
             ),
         }
-        return self._run_tool(
-            payload, tool.with_user(self.env.user), arguments, log_vals
-        )
+        return self._run_tool(payload, tool, arguments, log_vals)
 
     def _add_log(self, **log_vals):
         return self.env["mcp.server.log"].sudo().create(log_vals)
