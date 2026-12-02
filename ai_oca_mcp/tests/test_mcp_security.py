@@ -322,7 +322,8 @@ def _schema_types(schema):
     """Every ``type`` a schema declares, at any depth."""
     if isinstance(schema, dict):
         for key, value in schema.items():
-            if key == "type":
+            # A property can be called "type": then its value is a schema.
+            if key == "type" and not isinstance(value, dict):
                 yield from value if isinstance(value, list) else [value]
             else:
                 yield from _schema_types(value)
