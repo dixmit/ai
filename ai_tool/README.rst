@@ -124,6 +124,27 @@ from ``self``.
        def _ai_paint(self, color=None):
            ...
 
+When the three depend on the same settings, ``function`` names a method
+of the same model that returns all of them. It is found by name when the
+tool is described, so another module can override it. It cannot be
+combined with the other arguments.
+
+.. code:: python
+
+   class AiTool(models.Model):
+       _inherit = "ai.tool"
+
+       @aitool(function="_ai_paint_schema")
+       def _ai_paint(self, color=None):
+           ...
+
+       def _ai_paint_schema(self):
+           return {
+               "input": {"color": {"enum": self._allowed_colors()}},
+               "required": ["color"],
+               "output": {},
+           }
+
 Bug Tracker
 ===========
 

@@ -50,17 +50,17 @@ class AiTool(models.Model):
         return self if model_name == self._name else self.env[model_name]
 
     def _get_tool_definition(self):
-        func = getattr(self._get_target(), self.function_name)
-        schemas = func._ai_tool
+        parts = getattr(self._get_target(), self.function_name)._ai_tool(self)
         return {
             "name": self.name,
             "description": self.description,
-            "inputSchema": self._resolve_schema(schemas["input_schema"]),
-            "outputSchema": self._resolve_schema(schemas["output_schema"]),
+            "inputSchema": {
+                "type": "object",
+                "properties": parts["input"],
+                "required": parts.get("required") or [],
+            },
+            "outputSchema": {"type": "object", "properties": parts["output"]},
         }
-
-    def _resolve_schema(self, schema):
-        return schema(self) if callable(schema) else schema
 
     @aitool(
         input_schema={},

@@ -466,6 +466,25 @@ from <tt class="docutils literal">self</tt>.</p>
 </span>    <span class="k">def</span><span class="w"> </span><span class="nf">_ai_paint</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span><span class="w">
 </span>        <span class="o">...</span>
 </pre>
+<p>When the three depend on the same settings, <tt class="docutils literal">function</tt> names a method
+of the same model that returns all of them. It is found by name when the
+tool is described, so another module can override it. It cannot be
+combined with the other arguments.</p>
+<pre class="code python literal-block">
+<span class="k">class</span><span class="w"> </span><span class="nc">AiTool</span><span class="p">(</span><span class="n">models</span><span class="o">.</span><span class="n">Model</span><span class="p">):</span><span class="w">
+</span>    <span class="n">_inherit</span> <span class="o">=</span> <span class="s2">&quot;ai.tool&quot;</span><span class="w">
+
+</span>    <span class="nd">&#64;aitool</span><span class="p">(</span><span class="n">function</span><span class="o">=</span><span class="s2">&quot;_ai_paint_schema&quot;</span><span class="p">)</span><span class="w">
+</span>    <span class="k">def</span><span class="w"> </span><span class="nf">_ai_paint</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span><span class="w">
+</span>        <span class="o">...</span><span class="w">
+
+</span>    <span class="k">def</span><span class="w"> </span><span class="nf">_ai_paint_schema</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span><span class="w">
+</span>        <span class="k">return</span> <span class="p">{</span><span class="w">
+</span>            <span class="s2">&quot;input&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;color&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;enum&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_allowed_colors</span><span class="p">()}},</span><span class="w">
+</span>            <span class="s2">&quot;required&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;color&quot;</span><span class="p">],</span><span class="w">
+</span>            <span class="s2">&quot;output&quot;</span><span class="p">:</span> <span class="p">{},</span><span class="w">
+</span>        <span class="p">}</span>
+</pre>
 </div>
 </div>
 <div class="section" id="bug-tracker">

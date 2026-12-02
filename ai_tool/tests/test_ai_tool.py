@@ -68,17 +68,11 @@ class TestAiTool(TransactionCase):
 
 class TestAiToolSchemas(TransactionCase):
     def test_static_schema_is_kept(self):
+        tool = self.env.ref("ai_tool.current_date")
         func = aitool({"a": {"type": "string"}}, {}, ["a"])(lambda self: {})
         self.assertEqual(
-            func._ai_tool["input_schema"],
-            {
-                "type": "object",
-                "properties": {"a": {"type": "string"}},
-                "required": ["a"],
-            },
-        )
-        self.assertEqual(
-            func._ai_tool["output_schema"], {"type": "object", "properties": {}}
+            func._ai_tool(tool),
+            {"input": {"a": {"type": "string"}}, "required": ["a"], "output": {}},
         )
 
     def test_schema_can_depend_on_the_tool(self):
@@ -105,6 +99,35 @@ class TestAiToolSchemas(TransactionCase):
             )
             # The function of a tool of this model runs on the record of the tool.
             self.assertEqual(tool._execute_tool(), {"seen": "get_date"})
+
+    def test_schema_from_a_function(self):
+        tool = self.env.ref("ai_tool.current_date")
+
+        def schema(self):
+            return {
+                "input": {"name": {"type": "string", "description": self.name}},
+                "required": ["name"],
+                "output": {"seen": {"type": "string"}},
+            }
+
+        func = aitool(function="_ai_get_date_schema")(lambda self: {})
+        with (
+            patch.object(type(tool), "_ai_get_date", func),
+            patch.object(type(tool), "_ai_get_date_schema", schema, create=True),
+        ):
+            definition = tool._get_tool_definition()
+        self.assertEqual(
+            definition["inputSchema"],
+            {
+                "type": "object",
+                "properties": {"name": {"type": "string", "description": "get_date"}},
+                "required": ["name"],
+            },
+        )
+        self.assertEqual(
+            definition["outputSchema"],
+            {"type": "object", "properties": {"seen": {"type": "string"}}},
+        )
 
     def test_tools_of_other_models_run_on_the_model(self):
         tool = self.env.ref("ai_tool.current_date")
