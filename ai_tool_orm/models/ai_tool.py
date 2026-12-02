@@ -669,59 +669,82 @@ class AiTool(models.Model):
             }
         return properties
 
-    @aitool(
-        input_schema=lambda tool: tool._orm_cfg_properties("aggregate"),
-        output_schema={
-            "groups": OBJECT_LIST,
-            "hidden_groups": {"type": "integer"},
-        },
-    )
+    @aitool(function="_ai_orm_cfg_aggregate_schema")
     def _ai_orm_cfg_aggregate(self, **kwargs):
         return self._orm_cfg_run("aggregate", kwargs)
 
-    @aitool(
-        input_schema=lambda tool: tool._orm_cfg_properties("search"),
-        output_schema=SEARCH_OUTPUT,
-    )
+    def _ai_orm_cfg_aggregate_schema(self):
+        return {
+            "input": self._orm_cfg_properties("aggregate"),
+            "required": [],
+            "output": {
+                "groups": OBJECT_LIST,
+                "hidden_groups": {"type": "integer"},
+            },
+        }
+
+    @aitool(function="_ai_orm_cfg_search_schema")
     def _ai_orm_cfg_search(self, **kwargs):
         return self._orm_cfg_run("search", kwargs)
 
-    @aitool(
-        input_schema=lambda tool: tool._orm_cfg_properties("read"),
-        required_inputs=["ids"],
-        output_schema={"records": OBJECT_LIST},
-    )
+    def _ai_orm_cfg_search_schema(self):
+        return {
+            "input": self._orm_cfg_properties("search"),
+            "required": [],
+            "output": SEARCH_OUTPUT,
+        }
+
+    @aitool(function="_ai_orm_cfg_read_schema")
     def _ai_orm_cfg_read(self, **kwargs):
         return self._orm_cfg_run("read", kwargs)
 
-    @aitool(
-        input_schema=lambda tool: tool._orm_cfg_properties("create"),
-        required_inputs=["records"],
-        output_schema={"created": OBJECT_LIST},
-    )
+    def _ai_orm_cfg_read_schema(self):
+        return {
+            "input": self._orm_cfg_properties("read"),
+            "required": ["ids"],
+            "output": {"records": OBJECT_LIST},
+        }
+
+    @aitool(function="_ai_orm_cfg_create_schema")
     def _ai_orm_cfg_create(self, **kwargs):
         return self._orm_cfg_run("create", kwargs)
 
-    @aitool(
-        input_schema=lambda tool: tool._orm_cfg_properties("update"),
-        required_inputs=["ids", "values"],
-        output_schema={"updated": OBJECT_LIST},
-    )
+    def _ai_orm_cfg_create_schema(self):
+        return {
+            "input": self._orm_cfg_properties("create"),
+            "required": ["records"],
+            "output": {"created": OBJECT_LIST},
+        }
+
+    @aitool(function="_ai_orm_cfg_update_schema")
     def _ai_orm_cfg_update(self, **kwargs):
         return self._orm_cfg_run("update", kwargs)
 
-    @aitool(
-        input_schema=lambda tool: tool._orm_cfg_properties("archive"),
-        required_inputs=["ids"],
-        output_schema={"archived": OBJECT_LIST},
-    )
+    def _ai_orm_cfg_update_schema(self):
+        return {
+            "input": self._orm_cfg_properties("update"),
+            "required": ["ids", "values"],
+            "output": {"updated": OBJECT_LIST},
+        }
+
+    @aitool(function="_ai_orm_cfg_archive_schema")
     def _ai_orm_cfg_archive(self, **kwargs):
         return self._orm_cfg_run("archive", kwargs)
 
-    @aitool(
-        input_schema=lambda tool: tool._orm_cfg_properties("delete"),
-        required_inputs=["ids"],
-        output_schema={"deleted": OBJECT_LIST},
-    )
+    def _ai_orm_cfg_archive_schema(self):
+        return {
+            "input": self._orm_cfg_properties("archive"),
+            "required": ["ids"],
+            "output": {"archived": OBJECT_LIST},
+        }
+
+    @aitool(function="_ai_orm_cfg_delete_schema")
     def _ai_orm_cfg_delete(self, **kwargs):
         return self._orm_cfg_run("delete", kwargs)
+
+    def _ai_orm_cfg_delete_schema(self):
+        return {
+            "input": self._orm_cfg_properties("delete"),
+            "required": ["ids"],
+            "output": {"deleted": OBJECT_LIST},
+        }
