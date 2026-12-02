@@ -50,3 +50,23 @@ This argument is protected and is used to define integrations with automation.
 This argument is required in `generic_model` and `record` tools.
 
 On `generic_model`s we are expecting this value because we want to do a specific action with the model.
+
+## Tools with settings
+
+The schema of a tool can be a function of the tool, so that a tool that has
+settings tells what it takes from them. Any of `input_schema`, `output_schema` and
+`required_inputs` of `@aitool` can be a function that receives the `ai.tool`
+record. A tool defined in `ai.tool` itself runs on its own record, so it can read
+its settings from `self`.
+
+```python
+class AiTool(models.Model):
+    _inherit = "ai.tool"
+
+    @aitool(
+        input_schema=lambda tool: {"color": {"enum": tool._allowed_colors()}},
+        output_schema={},
+    )
+    def _ai_paint(self, color=None):
+        ...
+```

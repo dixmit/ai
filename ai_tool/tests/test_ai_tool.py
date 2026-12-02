@@ -1,9 +1,13 @@
 # Copyright 2026 Dixmit
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+from unittest.mock import patch
+
 from freezegun import freeze_time
 
 from odoo.tests.common import TransactionCase
+
+from ..tools import aitool
 
 
 class TestAiTool(TransactionCase):
@@ -60,3 +64,50 @@ class TestAiTool(TransactionCase):
         with freeze_time("2024-01-01"):
             self.assertEqual(tool._execute_tool()["date"], "2024-01-01")
         self.assertEqual(tool._get_tool_definition()["inputSchema"]["type"], "object")
+
+
+class TestAiToolSchemas(TransactionCase):
+    def test_static_schema_is_kept(self):
+        func = aitool({"a": {"type": "string"}}, {}, ["a"])(lambda self: {})
+        self.assertEqual(
+            func._ai_tool["input_schema"],
+            {
+                "type": "object",
+                "properties": {"a": {"type": "string"}},
+                "required": ["a"],
+            },
+        )
+        self.assertEqual(
+            func._ai_tool["output_schema"], {"type": "object", "properties": {}}
+        )
+
+    def test_schema_can_depend_on_the_tool(self):
+        tool = self.env.ref("ai_tool.current_date")
+        func = aitool(
+            lambda tool: {"name": {"type": "string", "description": tool.name}},
+            lambda tool: {"seen": {"type": "string"}},
+            lambda tool: ["name"],
+        )(lambda self: {"seen": self.name})
+        with patch.object(type(tool), "_ai_get_date", func):
+            definition = tool._get_tool_definition()
+            self.assertEqual(
+                definition["inputSchema"],
+                {
+                    "type": "object",
+                    "properties": {
+                        "name": {"type": "string", "description": "get_date"}
+                    },
+                    "required": ["name"],
+                },
+            )
+            self.assertEqual(
+                definition["outputSchema"]["properties"], {"seen": {"type": "string"}}
+            )
+            # The function of a tool of this model runs on the record of the tool.
+            self.assertEqual(tool._execute_tool(), {"seen": "get_date"})
+
+    def test_tools_of_other_models_run_on_the_model(self):
+        tool = self.env.ref("ai_tool.current_date")
+        self.assertEqual(tool._get_target(), tool)
+        tool.sudo().model_id = self.env["ir.model"]._get("res.partner")
+        self.assertEqual(tool._get_target(), self.env["res.partner"])

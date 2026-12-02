@@ -41,14 +41,26 @@ class AiTool(models.Model):
         self.ensure_one()
         return self.sudo().model_id.model
 
+    def _get_target(self):
+        """What the function of the tool is called on. A tool defined in this model
+        runs on its own record, which is where its settings are; the others run on
+        the model."""
+        self.ensure_one()
+        model_name = self._get_model_name()
+        return self if model_name == self._name else self.env[model_name]
+
     def _get_tool_definition(self):
-        func = getattr(self.env[self._get_model_name()], self.function_name)
+        func = getattr(self._get_target(), self.function_name)
+        schemas = func._ai_tool
         return {
             "name": self.name,
             "description": self.description,
-            "inputSchema": func._ai_tool["input_schema"],
-            "outputSchema": func._ai_tool["output_schema"],
+            "inputSchema": self._resolve_schema(schemas["input_schema"]),
+            "outputSchema": self._resolve_schema(schemas["output_schema"]),
         }
+
+    def _resolve_schema(self, schema):
+        return schema(self) if callable(schema) else schema
 
     @aitool(
         input_schema={},
@@ -83,9 +95,7 @@ class AiTool(models.Model):
 
     def _execute_tool(self, *args, record=None, **kwargs):
         if self.kind == "generic":
-            return getattr(self.env[self._get_model_name()], self.function_name)(
-                *args, **kwargs
-            )
+            return getattr(self._get_target(), self.function_name)(*args, **kwargs)
         if not record:
             raise ValueError("Record must be provided for non-generic tools")
         if self.kind == "generic_model":
