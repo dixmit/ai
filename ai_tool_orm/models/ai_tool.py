@@ -135,6 +135,7 @@ class AiTool(models.Model):
             "models": OBJECT_LIST,
             "truncated": {"type": "boolean"},
         },
+        need="read",
     )
     def _ai_orm_list_models(self, pattern=None, limit=None, **kwargs):
         orm = self.env["ai.tool.orm"]
@@ -187,6 +188,7 @@ class AiTool(models.Model):
             "operations": {"type": "object"},
             "fields": OBJECT_LIST,
         },
+        need="read",
     )
     def _ai_orm_describe_model(self, model=None, fields=None, **kwargs):
         orm = self.env["ai.tool.orm"]
@@ -274,6 +276,7 @@ class AiTool(models.Model):
         },
         required_inputs=["model"],
         output_schema=SEARCH_OUTPUT,
+        need="read",
     )
     def _ai_orm_search_records(self, model=None, **kwargs):
         return self.env["ai.tool.orm"]._orm_op_search(None, model, **kwargs)
@@ -282,6 +285,7 @@ class AiTool(models.Model):
         input_schema={"model": MODEL, "ids": IDS, "fields": FIELDS},
         required_inputs=["model", "ids"],
         output_schema={"records": OBJECT_LIST},
+        need="read",
     )
     def _ai_orm_read_records(self, model=None, **kwargs):
         return self.env["ai.tool.orm"]._orm_op_read(None, model, **kwargs)
@@ -299,6 +303,7 @@ class AiTool(models.Model):
         },
         required_inputs=["model", "records"],
         output_schema={"created": OBJECT_LIST},
+        need="write",
     )
     def _ai_orm_create_records(self, model=None, **kwargs):
         return self.env["ai.tool.orm"]._orm_op_create(None, model, **kwargs)
@@ -316,6 +321,7 @@ class AiTool(models.Model):
         },
         required_inputs=["model", "ids", "values"],
         output_schema={"updated": OBJECT_LIST},
+        need="write",
     )
     def _ai_orm_update_records(self, model=None, **kwargs):
         return self.env["ai.tool.orm"]._orm_op_update(None, model, **kwargs)
@@ -324,6 +330,7 @@ class AiTool(models.Model):
         input_schema={"model": MODEL, "ids": IDS},
         required_inputs=["model", "ids"],
         output_schema={"archived": OBJECT_LIST},
+        need="write",
     )
     def _ai_orm_archive_records(self, model=None, **kwargs):
         return self.env["ai.tool.orm"]._orm_op_archive(None, model, **kwargs)
@@ -332,6 +339,7 @@ class AiTool(models.Model):
         input_schema={"model": MODEL, "ids": IDS},
         required_inputs=["model", "ids"],
         output_schema={"deleted": OBJECT_LIST},
+        need="delete",
     )
     def _ai_orm_delete_records(self, model=None, **kwargs):
         return self.env["ai.tool.orm"]._orm_op_delete(None, model, **kwargs)
@@ -669,7 +677,7 @@ class AiTool(models.Model):
             }
         return properties
 
-    @aitool(function="_ai_orm_cfg_aggregate_schema")
+    @aitool(function="_ai_orm_cfg_aggregate_schema", need="read")
     def _ai_orm_cfg_aggregate(self, **kwargs):
         return self._orm_cfg_run("aggregate", kwargs)
 
@@ -683,7 +691,7 @@ class AiTool(models.Model):
             },
         }
 
-    @aitool(function="_ai_orm_cfg_search_schema")
+    @aitool(function="_ai_orm_cfg_search_schema", need="read")
     def _ai_orm_cfg_search(self, **kwargs):
         return self._orm_cfg_run("search", kwargs)
 
@@ -694,7 +702,7 @@ class AiTool(models.Model):
             "output": SEARCH_OUTPUT,
         }
 
-    @aitool(function="_ai_orm_cfg_read_schema")
+    @aitool(function="_ai_orm_cfg_read_schema", need="read")
     def _ai_orm_cfg_read(self, **kwargs):
         return self._orm_cfg_run("read", kwargs)
 
@@ -705,7 +713,7 @@ class AiTool(models.Model):
             "output": {"records": OBJECT_LIST},
         }
 
-    @aitool(function="_ai_orm_cfg_create_schema")
+    @aitool(function="_ai_orm_cfg_create_schema", need="write")
     def _ai_orm_cfg_create(self, **kwargs):
         return self._orm_cfg_run("create", kwargs)
 
@@ -716,7 +724,7 @@ class AiTool(models.Model):
             "output": {"created": OBJECT_LIST},
         }
 
-    @aitool(function="_ai_orm_cfg_update_schema")
+    @aitool(function="_ai_orm_cfg_update_schema", need="write")
     def _ai_orm_cfg_update(self, **kwargs):
         return self._orm_cfg_run("update", kwargs)
 
@@ -727,7 +735,7 @@ class AiTool(models.Model):
             "output": {"updated": OBJECT_LIST},
         }
 
-    @aitool(function="_ai_orm_cfg_archive_schema")
+    @aitool(function="_ai_orm_cfg_archive_schema", need="write")
     def _ai_orm_cfg_archive(self, **kwargs):
         return self._orm_cfg_run("archive", kwargs)
 
@@ -738,7 +746,7 @@ class AiTool(models.Model):
             "output": {"archived": OBJECT_LIST},
         }
 
-    @aitool(function="_ai_orm_cfg_delete_schema")
+    @aitool(function="_ai_orm_cfg_delete_schema", need="delete")
     def _ai_orm_cfg_delete(self, **kwargs):
         return self._orm_cfg_run("delete", kwargs)
 
