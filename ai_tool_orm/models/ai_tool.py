@@ -122,6 +122,19 @@ class AiTool(models.Model):
         default=50,
         help="The most records a call returns.",
     )
+    orm_context = fields.Char(
+        string="Context",
+        help="The context to use when accessing the ORM model.",
+    )
+
+    @api.constrains("orm_context")
+    def _check_orm_context(self):
+        for record in self:
+            if record.orm_context:
+                try:
+                    ast.literal_eval(record.orm_context or "{}")
+                except Exception as e:
+                    raise UserError(self.env._("Invalid ORM context.")) from e
 
     @aitool(
         input_schema={
