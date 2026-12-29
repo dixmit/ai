@@ -27,6 +27,11 @@
                                 name="orm_min_group_size"
                                 invisible="orm_operation != 'aggregate'"
                             />
+                            <field
+                                name="orm_method"
+                                invisible="orm_operation != 'method'"
+                                required="orm_operation == 'method'"
+                            />
                             <field name="orm_domain" />
                             <field name="orm_context" />
                         </group>
@@ -49,7 +54,7 @@
                         <field
                             name="orm_field_ids"
                             widget="many2many_tags"
-                            invisible="orm_operation in ('archive', 'delete', 'aggregate')"
+                            invisible="orm_operation in ('archive', 'delete', 'aggregate', 'method')"
                             domain="[('model_id', '=', orm_model_id), ('ttype', 'not in', ['binary', 'one2many', 'properties', 'properties_definition', 'json'])]"
                         />
                     </group>

@@ -13,6 +13,7 @@ from odoo import Command, api, models
 from odoo.exceptions import UserError
 from odoo.fields import Domain
 from odoo.tools import mute_logger
+from odoo.tools.safe_eval import safe_eval
 
 # Importing the test framework in a running server logs an error: mute it.
 with mute_logger("odoo.tests.common"):
@@ -667,6 +668,61 @@ class AiToolOrm(models.AbstractModel):
         deleted = self._orm_named(found)
         found.unlink()
         return {"deleted": deleted}
+
+    @api.model
+    def _orm_method_records(
+        self, scope, model_name, /, ids=None, method=None, **kwargs
+    ):
+        """Press a button of the form on each record, as a person would: if the
+        form shows it, and with the rights of the person."""
+        self._orm_no_extra(kwargs)
+        target = self._orm_model(model_name, "write")
+        found = self._orm_records(target, self._clean_ids(ids), "write", scope)
+        for record in found:
+            self._orm_check_button(record, method)
+        opens = []
+        with self._orm_guard():
+            for record in found:
+                action = getattr(record, method)()
+                if isinstance(action, dict) and action.get("res_model"):
+                    opens.append(action["res_model"])
+        result = {"ran": self._orm_named(found)}
+        if opens:
+            # A window opened for the person: nothing was done until they use it.
+            result["opens"] = sorted(set(opens))
+        return result
+
+    @api.model
+    def _orm_check_button(self, record, method):
+        """The method is not a button the form hides for this record."""
+        form, _model = self._orm_open_form(record._name, record.id, "write")
+        buttons = [
+            node
+            for node in form._view["tree"].iter("button")
+            if node.get("type") == "object" and node.get("name") == method
+        ]
+        if buttons and all(self._orm_button_hidden(form, node) for node in buttons):
+            raise UserError(
+                self.env._(
+                    "%(method)s is not available on %(record)s as it stands: the "
+                    "screen does not show its button.",
+                    method=method,
+                    record=record.display_name,
+                )
+            )
+
+    @api.model
+    def _orm_button_hidden(self, form, button):
+        """Whether the button, or what holds it, is invisible as the record stands."""
+        for node in (button, *button.iterancestors()):
+            expression = (node.get("invisible") or "").strip()
+            if expression in ("", "0", "False", "false"):
+                continue
+            if expression in ("1", "True", "true") or safe_eval(
+                expression, form._get_eval_context()
+            ):
+                return True
+        return False
 
     # ------------------------------------------------------------------
     # Forms: records read and filled as the screen does. What it hides or locks

@@ -95,6 +95,22 @@ Go to ``AI > AI Tools on Records`` and create one:
   companies.
 - **Limit**: the most records a call returns.
 
+Running a method
+~~~~~~~~~~~~~~~~
+
+The operation **Run method** presses a button of the form on the records
+the AI gives by id: the **Method** is set in the tool
+(``action_confirm``, for example), never chosen by the AI, and it takes
+no arguments. Only what is listed can be run: the methods every model
+has (``write``, ``unlink``...) and the private ones are refused.
+
+It works as the button does on the screen: with the rights of the
+person, on the records that match the base domain, and if the form shows
+the button for the record as it stands. A method that opens a wizard
+does nothing by itself: the answer says which model it opens. Mark these
+tools as tools that need approval in ``ai_oca_mcp``, and give them a
+scope that allows methods.
+
 Adding up
 ~~~~~~~~~
 
@@ -144,9 +160,9 @@ instructions that ``describe_model`` gives. The form of a field has an
 Known issues / Roadmap
 ======================
 
-- Running business methods (``run_method``) is not offered: it needs a
-  list of the methods that may be run, and how to describe their
-  arguments.
+- Methods are run only through tools set up for a method, without
+  arguments: there is no generic ``run_method``, and wizards that a
+  method opens cannot be filled.
 - One2many fields cannot be written: create or change the lines on their
   own model.
 - Binary, properties and json fields are not offered.

@@ -415,20 +415,21 @@ company).</p>
 <ul class="simple">
 <li><a class="reference internal" href="#usage" id="toc-entry-1">Usage</a><ul>
 <li><a class="reference internal" href="#tools-set-up-for-a-need" id="toc-entry-2">Tools set up for a need</a><ul>
-<li><a class="reference internal" href="#adding-up" id="toc-entry-3">Adding up</a></li>
+<li><a class="reference internal" href="#running-a-method" id="toc-entry-3">Running a method</a></li>
+<li><a class="reference internal" href="#adding-up" id="toc-entry-4">Adding up</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#generic-tools" id="toc-entry-4">Generic tools</a></li>
-<li><a class="reference internal" href="#restrictions" id="toc-entry-5">Restrictions</a></li>
-<li><a class="reference internal" href="#describing-models-for-the-ai" id="toc-entry-6">Describing models for the AI</a></li>
+<li><a class="reference internal" href="#generic-tools" id="toc-entry-5">Generic tools</a></li>
+<li><a class="reference internal" href="#restrictions" id="toc-entry-6">Restrictions</a></li>
+<li><a class="reference internal" href="#describing-models-for-the-ai" id="toc-entry-7">Describing models for the AI</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#known-issues-roadmap" id="toc-entry-7">Known issues / Roadmap</a></li>
-<li><a class="reference internal" href="#bug-tracker" id="toc-entry-8">Bug Tracker</a></li>
-<li><a class="reference internal" href="#credits" id="toc-entry-9">Credits</a><ul>
-<li><a class="reference internal" href="#authors" id="toc-entry-10">Authors</a></li>
-<li><a class="reference internal" href="#contributors" id="toc-entry-11">Contributors</a></li>
-<li><a class="reference internal" href="#maintainers" id="toc-entry-12">Maintainers</a></li>
+<li><a class="reference internal" href="#known-issues-roadmap" id="toc-entry-8">Known issues / Roadmap</a></li>
+<li><a class="reference internal" href="#bug-tracker" id="toc-entry-9">Bug Tracker</a></li>
+<li><a class="reference internal" href="#credits" id="toc-entry-10">Credits</a><ul>
+<li><a class="reference internal" href="#authors" id="toc-entry-11">Authors</a></li>
+<li><a class="reference internal" href="#contributors" id="toc-entry-12">Contributors</a></li>
+<li><a class="reference internal" href="#maintainers" id="toc-entry-13">Maintainers</a></li>
 </ul>
 </li>
 </ul>
@@ -450,8 +451,22 @@ id. For example <tt class="docutils literal"><span class="pre">[('is_company',</
 companies.</li>
 <li><strong>Limit</strong>: the most records a call returns.</li>
 </ul>
+<div class="section" id="running-a-method">
+<h4><a class="toc-backref" href="#toc-entry-3">Running a method</a></h4>
+<p>The operation <strong>Run method</strong> presses a button of the form on the records
+the AI gives by id: the <strong>Method</strong> is set in the tool
+(<tt class="docutils literal">action_confirm</tt>, for example), never chosen by the AI, and it takes
+no arguments. Only what is listed can be run: the methods every model
+has (<tt class="docutils literal">write</tt>, <tt class="docutils literal">unlink</tt>…) and the private ones are refused.</p>
+<p>It works as the button does on the screen: with the rights of the
+person, on the records that match the base domain, and if the form shows
+the button for the record as it stands. A method that opens a wizard
+does nothing by itself: the answer says which model it opens. Mark these
+tools as tools that need approval in <tt class="docutils literal">ai_oca_mcp</tt>, and give them a
+scope that allows methods.</p>
+</div>
 <div class="section" id="adding-up">
-<h4><a class="toc-backref" href="#toc-entry-3">Adding up</a></h4>
+<h4><a class="toc-backref" href="#toc-entry-4">Adding up</a></h4>
 <p>The operation <strong>Add up</strong> gives numbers, never records: how many there
 are and the totals of what they hold, for each group.</p>
 <ul class="simple">
@@ -473,20 +488,20 @@ the tools that create, change or delete as tools that need approval in
 </div>
 </div>
 <div class="section" id="generic-tools">
-<h3><a class="toc-backref" href="#toc-entry-4">Generic tools</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-5">Generic tools</a></h3>
 <p>They work on any model: the AI says which one. Offer them only to an AI
 that you trust, and mark <tt class="docutils literal">create_records</tt>, <tt class="docutils literal">update_records</tt>,
 <tt class="docutils literal">archive_records</tt> and <tt class="docutils literal">delete_records</tt> as tools that need approval
 in <tt class="docutils literal">ai_oca_mcp</tt>.</p>
 </div>
 <div class="section" id="restrictions">
-<h3><a class="toc-backref" href="#toc-entry-5">Restrictions</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-6">Restrictions</a></h3>
 <p>Go to <tt class="docutils literal">AI &gt; AI Tool Restrictions</tt> (Developer mode). Each line hides a
 model or a field (<strong>Hidden</strong>) or lets it be read only (<strong>Read only</strong>),
 for all the tools. The ones that come with the module can be removed.</p>
 </div>
 <div class="section" id="describing-models-for-the-ai">
-<h3><a class="toc-backref" href="#toc-entry-6">Describing models for the AI</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-7">Describing models for the AI</a></h3>
 <p>In <tt class="docutils literal">Settings &gt; Technical &gt; Models</tt> (Developer mode), the <strong>AI</strong> tab of
 a model has its aliases, which <tt class="docutils literal">list_models</tt> searches, and
 instructions that <tt class="docutils literal">describe_model</tt> gives. The form of a field has an
@@ -494,11 +509,11 @@ instructions that <tt class="docutils literal">describe_model</tt> gives. The fo
 </div>
 </div>
 <div class="section" id="known-issues-roadmap">
-<h2><a class="toc-backref" href="#toc-entry-7">Known issues / Roadmap</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-8">Known issues / Roadmap</a></h2>
 <ul class="simple">
-<li>Running business methods (<tt class="docutils literal">run_method</tt>) is not offered: it needs a
-list of the methods that may be run, and how to describe their
-arguments.</li>
+<li>Methods are run only through tools set up for a method, without
+arguments: there is no generic <tt class="docutils literal">run_method</tt>, and wizards that a
+method opens cannot be filled.</li>
 <li>One2many fields cannot be written: create or change the lines on their
 own model.</li>
 <li>Binary, properties and json fields are not offered.</li>
@@ -518,7 +533,7 @@ forms yet.</li>
 </ul>
 </div>
 <div class="section" id="bug-tracker">
-<h2><a class="toc-backref" href="#toc-entry-8">Bug Tracker</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-9">Bug Tracker</a></h2>
 <p>Bugs are tracked on <a class="reference external" href="https://github.com/OCA/ai/issues">GitHub Issues</a>.
 In case of trouble, please check there if your issue has already been reported.
 If you spotted it first, help us to smash it by providing a detailed and welcomed
@@ -526,16 +541,16 @@ If you spotted it first, help us to smash it by providing a detailed and welcome
 <p>Do not contact contributors directly about support or help with technical issues.</p>
 </div>
 <div class="section" id="credits">
-<h2><a class="toc-backref" href="#toc-entry-9">Credits</a></h2>
+<h2><a class="toc-backref" href="#toc-entry-10">Credits</a></h2>
 <div class="section" id="authors">
-<h3><a class="toc-backref" href="#toc-entry-10">Authors</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-11">Authors</a></h3>
 <ul class="simple">
 <li>Dixmit</li>
 <li>ForgeFlow</li>
 </ul>
 </div>
 <div class="section" id="contributors">
-<h3><a class="toc-backref" href="#toc-entry-11">Contributors</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-12">Contributors</a></h3>
 <ul class="simple">
 <li><a class="reference external" href="https://www.dixmit.com">Dixmit</a><ul>
 <li>Enric Tobella</li>
@@ -548,7 +563,7 @@ If you spotted it first, help us to smash it by providing a detailed and welcome
 </ul>
 </div>
 <div class="section" id="maintainers">
-<h3><a class="toc-backref" href="#toc-entry-12">Maintainers</a></h3>
+<h3><a class="toc-backref" href="#toc-entry-13">Maintainers</a></h3>
 <p>This module is maintained by the OCA.</p>
 <a class="reference external image-reference" href="https://odoo-community.org">
 <img alt="Odoo Community Association" src="https://odoo-community.org/logo.png" />

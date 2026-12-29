@@ -1,5 +1,5 @@
-- Running business methods (`run_method`) is not offered: it needs a list of the
-  methods that may be run, and how to describe their arguments.
+- Methods are run only through tools set up for a method, without arguments: there
+  is no generic `run_method`, and wizards that a method opens cannot be filled.
 - One2many fields cannot be written: create or change the lines on their own
   model.
 - Binary, properties and json fields are not offered.

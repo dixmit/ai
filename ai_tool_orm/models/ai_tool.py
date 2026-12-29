@@ -54,6 +54,7 @@ OPERATIONS = [
     ("archive", "Archive"),
     ("delete", "Delete"),
     ("aggregate", "Add up"),
+    ("method", "Run method"),
 ]
 FUNCTIONS = {operation: f"_ai_orm_cfg_{operation}" for operation, _label in OPERATIONS}
 # The name of a tool is what the AI calls it by.
@@ -121,6 +122,11 @@ class AiTool(models.Model):
         string="Limit",
         default=50,
         help="The most records a call returns.",
+    )
+    orm_method = fields.Char(
+        string="Method",
+        help="The method the tool runs on the records, as a button of their form "
+        "would, for example action_confirm. It takes no arguments.",
     )
     orm_context = fields.Char(
         string="Context",
@@ -426,6 +432,7 @@ class AiTool(models.Model):
         "orm_min_group_size",
         "orm_domain",
         "orm_limit",
+        "orm_method",
     )
     def _check_orm_config(self):
         for tool in self.filtered("orm_operation").sudo():
@@ -456,6 +463,8 @@ class AiTool(models.Model):
                 )
             if tool.orm_operation == "aggregate":
                 tool._check_orm_aggregate()
+            if tool.orm_operation == "method":
+                tool._check_orm_method()
             if not 0 < tool.orm_limit <= MAX_LIMIT:
                 raise ValidationError(
                     self.env._("The limit must be from 1 to %s.", MAX_LIMIT)
@@ -488,6 +497,26 @@ class AiTool(models.Model):
             )
         if self.orm_min_group_size < 0:
             raise ValidationError(self.env._("The smallest group cannot be negative."))
+
+    def _check_orm_method(self):
+        self.ensure_one()
+        model = self.env[self.orm_model_id.model]
+        name = self.orm_method or ""
+        # The methods of every model (write, unlink...) have tools of their own.
+        if (
+            not name
+            or name.startswith("_")
+            or not callable(getattr(model, name, None))
+            or callable(getattr(models.BaseModel, name, None))
+        ):
+            raise ValidationError(
+                self.env._(
+                    "%(method)s is not a public method of %(model)s that the tool "
+                    "can run.",
+                    method=name,
+                    model=model._name,
+                )
+            )
 
     def _orm_functions(self):
         return [
@@ -570,6 +599,9 @@ class AiTool(models.Model):
         self.ensure_one()
         context = ast.literal_eval(self.sudo().orm_context or "{}")
         orm = self.env["ai.tool.orm"].with_context(**context)
+        if operation == "method":
+            # The method is the one of the tool, never the one the AI asks for.
+            arguments = {**arguments, "method": self.sudo().orm_method}
         return getattr(orm, f"_orm_{operation}_records")(
             self._orm_scope(), self.sudo().orm_model_id.model, **arguments
         )
@@ -812,6 +844,20 @@ class AiTool(models.Model):
             "input": self._orm_cfg_properties("archive"),
             "required": ["ids"],
             "output": {"archived": OBJECT_LIST},
+        }
+
+    @aitool(function="_ai_orm_cfg_method_schema", need="method")
+    def _ai_orm_cfg_method(self, **kwargs):
+        return self._orm_cfg_run("method", kwargs)
+
+    def _ai_orm_cfg_method_schema(self):
+        return {
+            "input": self._orm_cfg_properties("method"),
+            "required": ["ids"],
+            "output": {
+                "ran": OBJECT_LIST,
+                "opens": {"type": "array", "items": {"type": "string"}},
+            },
         }
 
     @aitool(function="_ai_orm_cfg_delete_schema", need="delete")

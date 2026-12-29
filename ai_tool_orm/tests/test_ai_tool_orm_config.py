@@ -97,8 +97,11 @@ class TestAiToolOrmConfig(TransactionCase):
             "archive",
             "delete",
             "aggregate",
+            "method",
         ):
-            tool = self.make(operation, name=f"cfg_{operation}")
+            tool = self.make(
+                operation, name=f"cfg_{operation}", orm_method="address_get"
+            )
             definition = tool._get_tool_definition()
             self.assertEqual(definition["name"], f"cfg_{operation}")
             for key in ("inputSchema", "outputSchema"):

@@ -12,6 +12,19 @@ Go to `AI > AI Tools on Records` and create one:
   `[('is_company', '=', True)]` for a tool that finds companies.
 - **Limit**: the most records a call returns.
 
+### Running a method
+
+The operation **Run method** presses a button of the form on the records the AI
+gives by id: the **Method** is set in the tool (`action_confirm`, for example), never
+chosen by the AI, and it takes no arguments. Only what is listed can be run: the
+methods every model has (`write`, `unlink`...) and the private ones are refused.
+
+It works as the button does on the screen: with the rights of the person, on the
+records that match the base domain, and if the form shows the button for the
+record as it stands. A method that opens a wizard does nothing by itself: the answer
+says which model it opens. Mark these tools as tools that need approval in
+`ai_oca_mcp`, and give them a scope that allows methods.
+
 ### Adding up
 
 The operation **Add up** gives numbers, never records: how many there are and the
