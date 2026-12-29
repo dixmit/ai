@@ -75,4 +75,22 @@
         <field name="function_name">_ai_orm_delete_records</field>
         <field name="kind">generic</field>
     </record>
+    <record id="ai_tool_read_form" model="ai.tool">
+        <field name="name">read_form</field>
+        <field
+            name="description"
+        >Open the form of a record, or of a new one, as the screen shows it: the fields that can be seen now, their values, which of them are required and which are locked. What the screen shows depends on the state of the record, so read it again after a change. Use it before filling a form, to know what it asks for.</field>
+        <field name="model_id" ref="ai_tool.model_ai_tool" />
+        <field name="function_name">_ai_orm_read_form</field>
+        <field name="kind">generic</field>
+    </record>
+    <record id="ai_tool_fill_form" model="ai.tool">
+        <field name="name">fill_form</field>
+        <field
+            name="description"
+        >Fill the form of a record, or of a new one, as a person would on the screen: fields the screen hides or locks cannot be set, and the changes the screen makes by itself (defaults, onchanges) are applied and told back. By default nothing is saved: it shows how the form would stand, with what is still missing, so check it and then call again with save set to true. Prefer it to create_records and update_records when the model has a form.</field>
+        <field name="model_id" ref="ai_tool.model_ai_tool" />
+        <field name="function_name">_ai_orm_fill_form</field>
+        <field name="kind">generic</field>
+    </record>
 </odoo>

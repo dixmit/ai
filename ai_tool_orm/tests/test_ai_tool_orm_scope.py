@@ -69,6 +69,7 @@ class TestAiToolOrmScope(TransactionCase):
                 "_ai_orm_describe_model",
                 "_ai_orm_search_records",
                 "_ai_orm_read_records",
+                "_ai_orm_read_form",
             },
         )
 

@@ -12,6 +12,11 @@ from psycopg2 import IntegrityError
 from odoo import Command, api, models
 from odoo.exceptions import UserError
 from odoo.fields import Domain
+from odoo.tools import mute_logger
+
+# Importing the test framework in a running server logs an error: mute it.
+with mute_logger("odoo.tests.common"):
+    from odoo.tests.form import Form
 
 # Records one call may return, and may change.
 DEFAULT_LIMIT = 50
@@ -662,3 +667,182 @@ class AiToolOrm(models.AbstractModel):
         deleted = self._orm_named(found)
         found.unlink()
         return {"deleted": deleted}
+
+    # ------------------------------------------------------------------
+    # Forms: records read and filled as the screen does. What it hides or locks
+    # as the record stands, what it asks for and what its onchanges fill in.
+    # ------------------------------------------------------------------
+
+    @api.model
+    def _orm_open_form(self, model_name, record_id, operation):
+        """``(form, model)`` of the record, or of a new one when there is no id."""
+        if record_id in (None, False):
+            model = self._orm_model(model_name, "create")
+            record = model.browse()
+        else:
+            if not isinstance(record_id, int) or isinstance(record_id, bool):
+                raise UserError(self.env._("record_id must be the id of a record."))
+            model = self._orm_model(model_name, operation)
+            record = self._orm_records(model, [record_id], operation)
+        try:
+            return Form(record), model
+        except AssertionError as error:
+            raise UserError(
+                self.env._("This screen cannot be opened here: %s", error)
+            ) from error
+
+    @api.model
+    def _orm_form_fields(self, form, model):
+        """``{name: description}`` of the fields the screen shows, as it stands."""
+        readable = self._orm_fields(model)
+        writable = self._orm_fields(model, "write")
+        entries = {}
+        for name, info in readable.items():
+            if (
+                name not in form._view["fields"]
+                or info["type"] == "one2many"
+                or form._get_modifier(name, "invisible")
+            ):
+                continue
+            value = form._values[name]
+            if info["type"] == "many2one":
+                value = self._orm_related_names(
+                    info["relation"], [value] if value else []
+                )
+                value = value[0] if value else None
+            elif info["type"] == "many2many":
+                value = self._orm_related_names(info["relation"], list(value))
+            else:
+                value = self._orm_plain(value, info["type"])
+            entry = {
+                "name": name,
+                "label": info["string"],
+                "type": info["type"],
+                "value": value,
+            }
+            if info["type"] == "selection":
+                entry["choices"] = [key for key, _label in info.get("selection") or []]
+            if info.get("relation"):
+                entry["relation"] = info["relation"]
+            if form._get_modifier(name, "required"):
+                entry["required"] = True
+            if name not in writable or form._get_modifier(name, "readonly"):
+                entry["locked"] = True
+            entries[name] = entry
+        return entries
+
+    @api.model
+    def _orm_related_names(self, relation, ids):
+        """The records as id and name, as ``read`` gives them."""
+        return [
+            {"id": record.id, "name": record.sudo().display_name}
+            for record in self.env[relation].browse(ids).exists()
+        ]
+
+    @api.model
+    def _orm_form_value(self, name, info, value):
+        """The value as the form takes it: records for the relations."""
+        clean = self._clean_value(name, info, value)
+        if info["type"] == "many2one":
+            ids = [clean] if clean else []
+        elif info["type"] == "many2many":
+            # _clean_value gives [Command.set(ids)]
+            ids = clean[0][2] if clean else []
+        else:
+            return clean
+        # The records exist, the person may read them and the tools may reach them.
+        return self._orm_records(self._orm_model(info["relation"]), ids)
+
+    @api.model
+    def _orm_form_set(self, form, model, values):
+        """Set the values in the order given: the onchange of one can open or
+        change another."""
+        writable = self._orm_fields(model, "write")
+        for name, value in values.items():
+            entry = self._orm_form_fields(form, model).get(name)
+            if not entry or entry.get("locked"):
+                raise UserError(
+                    self.env._(
+                        "The field %(field)s cannot be set on %(model)s as the screen "
+                        "stands: it may be hidden or locked until another field is "
+                        "set, so set that one first. Read the form to see which "
+                        "fields can be set.",
+                        field=name,
+                        model=model._name,
+                    )
+                )
+            try:
+                form[name] = self._orm_form_value(name, writable[name], value)
+            except (AssertionError, ValueError) as error:
+                raise UserError(
+                    self.env._(
+                        "The value of %(field)s is not valid: %(error)s",
+                        field=name,
+                        error=error,
+                    )
+                ) from error
+
+    @api.model
+    def _orm_form_save(self, form, model):
+        """Save the form: ``(record, names the tools did not write)``."""
+        try:
+            changes = form._get_save_values()
+        except AssertionError as error:
+            raise UserError(
+                self.env._("The screen does not accept it: %s", error)
+            ) from error
+        # A new record's form carries every field, defaults and onchanges included.
+        # What the tools may not write is left to the defaults of the model, as
+        # create_records leaves it, and told. Lines are not written by the tools.
+        restrictions = self.env["ai.tool.orm.restriction"]
+        values, dropped = {}, []
+        for name, value in changes.items():
+            if (
+                restrictions._field_level(model._name, name) == "full"
+                and model._fields[name].type != "one2many"
+            ):
+                values[name] = value
+            else:
+                dropped.append(name)
+        record = form._record
+        if values or not record:
+            with self._orm_guard():
+                [saved] = record.web_save(values, form._view["fields_spec"])
+                self.env.flush_all()
+            record = model.browse(saved["id"])
+        return record, dropped
+
+    @api.model
+    def _orm_read_form(self, model_name, /, record_id=None, **kwargs):
+        self._orm_no_extra(kwargs)
+        form, model = self._orm_open_form(model_name, record_id, "read")
+        entries = self._orm_form_fields(form, model)
+        return {
+            "id": form._record.id or None,
+            "fields": list(entries.values()),
+        }
+
+    @api.model
+    def _orm_fill_form(
+        self, model_name, /, record_id=None, values=None, save=False, **kwargs
+    ):
+        self._orm_no_extra(kwargs)
+        if not isinstance(values or {}, dict):
+            raise UserError(self.env._("values must be an object with the fields."))
+        form, model = self._orm_open_form(model_name, record_id, "write")
+        self._orm_form_set(form, model, values or {})
+        entries = self._orm_form_fields(form, model)
+        if not save:
+            return {
+                "saved": False,
+                "id": form._record.id or None,
+                "fields": list(entries.values()),
+            }
+        record, dropped = self._orm_form_save(form, model)
+        result = {
+            "saved": True,
+            "record": {"id": record.id, "name": record.display_name},
+        }
+        if dropped:
+            result["not_written"] = dropped
+        return result

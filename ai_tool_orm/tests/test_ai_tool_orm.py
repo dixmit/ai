@@ -62,7 +62,7 @@ class TestAiToolOrm(TransactionCase):
 
     def test_definitions_use_json_types(self):
         tools = self.env["ai.tool"].search([("function_name", "like", "_ai_orm_%")])
-        self.assertEqual(len(tools), 8)
+        self.assertEqual(len(tools), 10)
         for tool in tools:
             definition = tool._get_tool_definition()
             for key in ("inputSchema", "outputSchema"):

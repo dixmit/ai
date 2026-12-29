@@ -358,6 +358,59 @@ class AiTool(models.Model):
     def _ai_orm_delete_records(self, model=None, **kwargs):
         return self.env["ai.tool.orm"]._orm_delete_records(None, model, **kwargs)
 
+    @aitool(
+        input_schema={
+            "model": MODEL,
+            "record_id": {
+                "type": "integer",
+                "description": "Id of the record. Leave it out for the form of a "
+                "new record, with its default values.",
+            },
+        },
+        required_inputs=["model"],
+        output_schema={
+            "id": {"type": ["integer", "null"]},
+            "fields": OBJECT_LIST,
+        },
+        need="read",
+    )
+    def _ai_orm_read_form(self, model=None, **kwargs):
+        return self.env["ai.tool.orm"]._orm_read_form(model, **kwargs)
+
+    @aitool(
+        input_schema={
+            "model": MODEL,
+            "record_id": {
+                "type": "integer",
+                "description": "Id of the record to change. Leave it out to fill "
+                "the form of a new record.",
+            },
+            "values": {
+                "type": "object",
+                "description": "The fields to set, applied in the order given, as "
+                "a person would fill the screen: set first the fields that fill or "
+                "unlock others (the customer before its addresses). Many2one "
+                "fields take the id, many2many fields a list of ids.",
+            },
+            "save": {
+                "type": "boolean",
+                "description": "False (the default) only shows how the form would "
+                "stand; true saves it.",
+            },
+        },
+        required_inputs=["model"],
+        output_schema={
+            "saved": {"type": "boolean"},
+            "record": {"type": "object"},
+            "id": {"type": ["integer", "null"]},
+            "fields": OBJECT_LIST,
+            "not_written": {"type": "array", "items": {"type": "string"}},
+        },
+        need="write",
+    )
+    def _ai_orm_fill_form(self, model=None, **kwargs):
+        return self.env["ai.tool.orm"]._orm_fill_form(model, **kwargs)
+
     # ------------------------------------------------------------------
     # Configured tools
     # ------------------------------------------------------------------

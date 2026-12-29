@@ -14,6 +14,12 @@ There are two ways to offer them:
   `list_models`, `describe_model`, `search_records`, `read_records`,
   `create_records`, `update_records`, `archive_records` and `delete_records`.
   `search_records` can also group and add up numbers.
+- **Forms**: `read_form` and `fill_form` work through the form view of a model, as a
+  person does on the screen. Fields the screen hides or locks as the record
+  stands cannot be set, what it asks for is told, and its defaults and onchanges
+  are applied and told back. By default `fill_form` only shows how the form would
+  stand; it saves when asked to. Prefer it to `create_records` and
+  `update_records` when the model has a form.
 
 Listing records and adding them up are different operations on purpose: a tool can
 give the totals of the sales by month without ever showing a customer.
