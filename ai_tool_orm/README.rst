@@ -50,13 +50,18 @@ There are two ways to offer them:
   ``read_records``, ``create_records``, ``update_records``,
   ``archive_records`` and ``delete_records``. ``search_records`` can
   also group and add up numbers.
-- **Forms**: ``read_form`` and ``fill_form`` work through the form view
-  of a model, as a person does on the screen. Fields the screen hides or
-  locks as the record stands cannot be set, what it asks for is told,
-  and its defaults and onchanges are applied and told back. By default
-  ``fill_form`` only shows how the form would stand; it saves when asked
-  to. Prefer it to ``create_records`` and ``update_records`` when the
-  model has a form.
+- **Forms**: a tool set up with the operation **Form** works through the
+  form view of a model, as a person does on the screen, and gives the AI
+  three tools, ``<name>_read``, ``<name>_fill`` and ``<name>_find``,
+  which looks by name for the records a relational field (or one of its
+  lines) can take. Fields the screen hides or locks as the record stands
+  cannot be set, what it asks for is told, and its defaults and
+  onchanges are applied and told back. By default ``<name>_fill`` only
+  shows how the form would stand; it saves when asked to. If the option
+  **Allow Buttons** is set, the tool also tells the buttons the screen
+  offers and gives a third tool, ``<name>_press``, that presses one of
+  them only if the screen shows it. A scope limits each tool by what it
+  does: read, write, or run methods.
 
 Listing records and adding them up are different operations on purpose:
 a tool can give the totals of the sales by month without ever showing a
@@ -110,6 +115,41 @@ the button for the record as it stands. A method that opens a wizard
 does nothing by itself: the answer says which model it opens. Mark these
 tools as tools that need approval in ``ai_oca_mcp``, and give them a
 scope that allows methods.
+
+Forms
+~~~~~
+
+The operation **Form** works through the form view of the model, as the
+screen does, and gives the AI two tools: ``<name>_read`` (the fields the
+screen shows for a record, or for a new one, with their values, which
+are required and which are locked) and ``<name>_fill`` (sets values in
+the order given; it only shows how the form would stand unless ``save``
+is true). **Fields** are the only ones the AI sees or sets; without
+them, all those the screen has. The base domain limits the records. What
+the screen hides or locks as the record stands cannot be set, and its
+defaults and onchanges are applied and told back.
+
+A one2many field (the lines of an invoice, for example) is offered if
+the tool lists it, or has no fields. ``<name>_read`` gives its lines,
+each with its ``id`` and values, and the fields a new line takes. In
+``<name>_fill`` the field takes a list of operations, applied in order
+as on the screen: ``{"add": {...values}}``,
+``{"edit": {"id": 12, "values": {...}}}`` and ``{"remove": 12}``. The
+onchanges of a line (price, taxes...) are applied and told back. The
+fields of a line are those of its own view, and the restrictions of its
+model and fields apply.
+
+The values of the many2one and many2many fields are ids: ``<name>_find``
+looks for them by name (a customer, the taxes of a line, with
+``lines_field.field``) among the records the person can read. The tool
+is only offered if the form has such fields.
+
+With **Allow Buttons** the AI is also told the buttons of the screen
+(``type="object"``) and gets ``<name>_press``, which presses one only if
+the screen shows it for the record as it stands. A button that opens a
+wizard does nothing by itself: the answer says which model it opens.
+Mark the tool as one that needs approval in ``ai_oca_mcp`` (it covers
+its three tools) and give it a scope that allows methods.
 
 Adding up
 ~~~~~~~~~
@@ -170,15 +210,19 @@ Known issues / Roadmap
 - The functions to add up are the same for all the fields of a tool.
 - Administrators can change any tool of ``ai.tool`` in the backend, not
   only the ones set up for records.
-- The form tools (``read_form``, ``fill_form``) do not offer one2many
-  fields, nor the buttons of the screen, and do not check the domains of
-  the relational fields (they only check that the person can read the
-  records). Nor do they tell the warnings of the onchanges, or keep the
-  status bars that cannot be clicked from being set.
-- The form tools use the form engine of Odoo (``odoo/tests/form.py``),
-  which is not a public API: check it on each migration.
-- Configured tools (a model, some fields, a base domain) do not work on
-  forms yet.
+- The form functions only offer the lines of a one2many field one level
+  deep (not the lines of a line), and take the fields of the lines from
+  their own view, whatever the list of fields of the tool says. They do
+  not offer the buttons that are not of type object, and do not check
+  the domains of the relational fields, nor does ``<name>_find`` apply
+  them (a tax of the wrong type can be found): they only check that the
+  person can read the records. Nor do they tell the warnings of the
+  onchanges, or keep the status bars that cannot be clicked from being
+  set. A button that opens a wizard is told, but the wizard is not
+  filled.
+- The form functions use the form engine of Odoo
+  (``odoo/tests/form.py``), which is not a public API: check it on each
+  migration.
 
 Bug Tracker
 ===========

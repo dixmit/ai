@@ -25,6 +25,37 @@ record as it stands. A method that opens a wizard does nothing by itself: the an
 says which model it opens. Mark these tools as tools that need approval in
 `ai_oca_mcp`, and give them a scope that allows methods.
 
+### Forms
+
+The operation **Form** works through the form view of the model, as the screen
+does, and gives the AI two tools: `<name>_read` (the fields the screen shows for
+a record, or for a new one, with their values, which are required and which are
+locked) and `<name>_fill` (sets values in the order given; it only shows how the
+form would stand unless `save` is true). **Fields** are the only ones the AI
+sees or sets; without them, all those the screen has. The base domain limits the
+records. What the screen hides or
+locks as the record stands cannot be set, and its defaults and onchanges are
+applied and told back.
+
+A one2many field (the lines of an invoice, for example) is offered if the tool
+lists it, or has no fields. `<name>_read` gives its lines, each with its `id` and
+values, and the fields a new line takes. In `<name>_fill` the field takes a list
+of operations, applied in order as on the screen: `{"add": {...values}}`,
+`{"edit": {"id": 12, "values": {...}}}` and `{"remove": 12}`. The onchanges of a
+line (price, taxes...) are applied and told back. The fields of a line are those of
+its own view, and the restrictions of its model and fields apply.
+
+The values of the many2one and many2many fields are ids: `<name>_find` looks for
+them by name (a customer, the taxes of a line, with `lines_field.field`) among the
+records the person can read. The tool is only offered if the form has such fields.
+
+With **Allow Buttons** the AI is also told the buttons of the screen
+(`type="object"`) and gets `<name>_press`, which presses one only if the screen
+shows it for the record as it stands. A button that opens a wizard does nothing by
+itself: the answer says which model it opens. Mark the tool as one that needs
+approval in `ai_oca_mcp` (it covers its three tools) and give it a scope that allows
+methods.
+
 ### Adding up
 
 The operation **Add up** gives numbers, never records: how many there are and the

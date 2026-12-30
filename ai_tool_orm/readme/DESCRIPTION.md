@@ -14,12 +14,16 @@ There are two ways to offer them:
   `list_models`, `describe_model`, `search_records`, `read_records`,
   `create_records`, `update_records`, `archive_records` and `delete_records`.
   `search_records` can also group and add up numbers.
-- **Forms**: `read_form` and `fill_form` work through the form view of a model, as a
-  person does on the screen. Fields the screen hides or locks as the record
+- **Forms**: a tool set up with the operation **Form** works through the form view
+  of a model, as a person does on the screen, and gives the AI three tools,
+  `<name>_read`, `<name>_fill` and `<name>_find`, which looks by name for the
+  records a relational field (or one of its lines) can take. Fields the screen hides or locks as the record
   stands cannot be set, what it asks for is told, and its defaults and onchanges
-  are applied and told back. By default `fill_form` only shows how the form would
-  stand; it saves when asked to. Prefer it to `create_records` and
-  `update_records` when the model has a form.
+  are applied and told back. By default `<name>_fill` only shows how the form
+  would stand; it saves when asked to. If the option **Allow Buttons** is set, the
+  tool also tells the buttons the screen offers and gives a third tool,
+  `<name>_press`, that presses one of them only if the screen shows it. A scope
+  limits each tool by what it does: read, write, or run methods.
 
 Listing records and adding them up are different operations on purpose: a tool can
 give the totals of the sales by month without ever showing a customer.

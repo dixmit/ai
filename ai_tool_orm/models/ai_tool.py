@@ -55,8 +55,21 @@ OPERATIONS = [
     ("delete", "Delete"),
     ("aggregate", "Add up"),
     ("method", "Run method"),
+    ("form", "Form"),
 ]
 FUNCTIONS = {operation: f"_ai_orm_cfg_{operation}" for operation, _label in OPERATIONS}
+# What a form tool runs: the functions it brings, as operations of the helper.
+FORM_RUNS = {
+    "form_read": "_orm_form_read",
+    "form_fill": "_orm_form_fill",
+    "form_press": "_orm_form_press",
+    "form_find": "_orm_form_find",
+}
+# What the AI is told about the ids of the records a form takes.
+FIND_FIRST = (
+    ". NEVER invent an id: use only ids the read of the form gives or the find "
+    "function returns (look the record up by its name first)."
+)
 # The name of a tool is what the AI calls it by.
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 # What a configured tool never works with, as the generic ones.
@@ -91,7 +104,8 @@ class AiTool(models.Model):
         column1="tool_id",
         column2="field_id",
         string="Fields",
-        help="The only fields the tool can use: to filter, to return or to write.",
+        help="The only fields the tool can use: to filter, to return or to write. "
+        "A form without fields uses all those its screen has.",
     )
     orm_measure_field_ids = fields.Many2many(
         "ir.model.fields",
@@ -127,6 +141,11 @@ class AiTool(models.Model):
         string="Method",
         help="The method the tool runs on the records, as a button of their form "
         "would, for example action_confirm. It takes no arguments.",
+    )
+    orm_buttons = fields.Boolean(
+        string="Allow Buttons",
+        help="The AI can press the buttons that the screen shows for the record, "
+        "and it is told which they are.",
     )
     orm_context = fields.Char(
         string="Context",
@@ -364,59 +383,6 @@ class AiTool(models.Model):
     def _ai_orm_delete_records(self, model=None, **kwargs):
         return self.env["ai.tool.orm"]._orm_delete_records(None, model, **kwargs)
 
-    @aitool(
-        input_schema={
-            "model": MODEL,
-            "record_id": {
-                "type": "integer",
-                "description": "Id of the record. Leave it out for the form of a "
-                "new record, with its default values.",
-            },
-        },
-        required_inputs=["model"],
-        output_schema={
-            "id": {"type": ["integer", "null"]},
-            "fields": OBJECT_LIST,
-        },
-        need="read",
-    )
-    def _ai_orm_read_form(self, model=None, **kwargs):
-        return self.env["ai.tool.orm"]._orm_read_form(model, **kwargs)
-
-    @aitool(
-        input_schema={
-            "model": MODEL,
-            "record_id": {
-                "type": "integer",
-                "description": "Id of the record to change. Leave it out to fill "
-                "the form of a new record.",
-            },
-            "values": {
-                "type": "object",
-                "description": "The fields to set, applied in the order given, as "
-                "a person would fill the screen: set first the fields that fill or "
-                "unlock others (the customer before its addresses). Many2one "
-                "fields take the id, many2many fields a list of ids.",
-            },
-            "save": {
-                "type": "boolean",
-                "description": "False (the default) only shows how the form would "
-                "stand; true saves it.",
-            },
-        },
-        required_inputs=["model"],
-        output_schema={
-            "saved": {"type": "boolean"},
-            "record": {"type": "object"},
-            "id": {"type": ["integer", "null"]},
-            "fields": OBJECT_LIST,
-            "not_written": {"type": "array", "items": {"type": "string"}},
-        },
-        need="write",
-    )
-    def _ai_orm_fill_form(self, model=None, **kwargs):
-        return self.env["ai.tool.orm"]._orm_fill_form(model, **kwargs)
-
     # ------------------------------------------------------------------
     # Configured tools
     # ------------------------------------------------------------------
@@ -433,6 +399,7 @@ class AiTool(models.Model):
         "orm_domain",
         "orm_limit",
         "orm_method",
+        "orm_buttons",
     )
     def _check_orm_config(self):
         for tool in self.filtered("orm_operation").sudo():
@@ -503,12 +470,7 @@ class AiTool(models.Model):
         model = self.env[self.orm_model_id.model]
         name = self.orm_method or ""
         # The methods of every model (write, unlink...) have tools of their own.
-        if (
-            not name
-            or name.startswith("_")
-            or not callable(getattr(model, name, None))
-            or callable(getattr(models.BaseModel, name, None))
-        ):
+        if not self.env["ai.tool.orm"]._orm_is_runnable(model, name):
             raise ValidationError(
                 self.env._(
                     "%(method)s is not a public method of %(model)s that the tool "
@@ -586,13 +548,16 @@ class AiTool(models.Model):
         self.ensure_one()
         tool = self.sudo()
         aggregate = tool.orm_operation == "aggregate"
+        # A form without fields is for all those its screen has.
+        no_fields = tool.orm_operation == "form" and not tool.orm_field_ids
         return Scope(
-            frozenset(tool.orm_field_ids.mapped("name")),
+            None if no_fields else frozenset(tool.orm_field_ids.mapped("name")),
             tool._orm_base_domain(),
             tool.orm_limit,
             frozenset(tool.orm_measure_field_ids.mapped("name")) if aggregate else None,
             frozenset(tool._orm_functions()) if aggregate else None,
             tool.orm_min_group_size if aggregate else 0,
+            tool.orm_buttons and tool.orm_operation == "form",
         )
 
     def _orm_cfg_run(self, operation, arguments):
@@ -602,7 +567,8 @@ class AiTool(models.Model):
         if operation == "method":
             # The method is the one of the tool, never the one the AI asks for.
             arguments = {**arguments, "method": self.sudo().orm_method}
-        return getattr(orm, f"_orm_{operation}_records")(
+        name = FORM_RUNS.get(operation) or f"_orm_{operation}_records"
+        return getattr(orm, name)(
             self._orm_scope(), self.sudo().orm_model_id.model, **arguments
         )
 
@@ -648,7 +614,7 @@ class AiTool(models.Model):
         orm = self.env["ai.tool.orm"].sudo()
         model = self.env[tool.orm_model_id.model].sudo()
         scope = self._orm_scope()
-        kind = "write" if operation in ("create", "update") else "read"
+        kind = "write" if operation in ("create", "update", "form_fill") else "read"
         infos = orm._orm_fields(model, kind, scope)
         names = list(infos)
         ids = {
@@ -692,7 +658,62 @@ class AiTool(models.Model):
             return self._orm_cfg_aggregate_properties(tool, infos, scope)
         if operation == "read":
             return {"ids": ids, "fields": shown}
+        record_id = {"type": "integer", "description": "Id of the record."}
+        if operation == "form_read":
+            return {
+                "record_id": {
+                    **record_id,
+                    "description": "Id of the record. Leave it out for the form "
+                    "of a new record, with its default values.",
+                }
+            }
+        if operation == "form_find":
+            links = orm._orm_form_links(model, scope)
+            fill = self._orm_cfg_properties("form_fill")
+            return {
+                "field": {
+                    "type": "string",
+                    "enum": list(links),
+                    "description": "REQUIRED. The field to look records for, "
+                    "alone (not inside values); a field of the lines is given "
+                    "as 'lines_field.field'. "
+                    + "; ".join(
+                        f"{name}: {info['relation']}" for name, info in links.items()
+                    ),
+                },
+                "query": {
+                    "type": "string",
+                    "description": "Text to look for in the name, alone (not "
+                    "inside values). Leave it out for the first ones. Only the "
+                    "records the form allows for the field are found.",
+                },
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": tool.orm_limit,
+                },
+                "record_id": fill["record_id"],
+                "values": {
+                    **fill["values"],
+                    "description": "OPTIONAL, usually left out. Fields of the "
+                    "record to set first, only when what can be chosen depends "
+                    "on them (the type of a document, the country...). It is "
+                    "not where field and query go. Nothing is saved.",
+                },
+            }
+        if operation == "form_press":
+            return {
+                "record_id": record_id,
+                "button": {
+                    "type": "string",
+                    "description": "Name of the button, as the form lists it.",
+                },
+            }
         values = {name: self._orm_json_property(info) for name, info in infos.items()}
+        if operation == "form_fill":
+            for name, info in infos.items():
+                if info["type"] in ("many2one", "many2many"):
+                    values[name]["description"] += FIND_FIRST
         if operation == "create":
             required = [name for name, info in infos.items() if info.get("required")]
             return {
@@ -708,6 +729,37 @@ class AiTool(models.Model):
                     },
                 }
             }
+        if operation == "form_fill":
+            restrictions = self.env["ai.tool.orm.restriction"]
+            for name, info in orm._orm_fields(model, scope=scope).items():
+                if (
+                    info["type"] == "one2many"
+                    and not info.get("readonly")
+                    and restrictions._field_level(model._name, name) == "full"
+                    and restrictions._model_level(info["relation"]) == "full"
+                ):
+                    values[name] = self._orm_cfg_lines_property(name, info)
+            return {
+                "record_id": {
+                    **record_id,
+                    "description": "Id of the record to change. Leave it out to "
+                    "fill the form of a new record.",
+                },
+                "values": {
+                    "type": "object",
+                    "properties": values,
+                    "additionalProperties": False,
+                    "description": "The fields to set, applied in the order given, "
+                    "as a person would fill the screen: set first the fields that "
+                    "fill or unlock others. Fields the screen hides or locks "
+                    "cannot be set.",
+                },
+                "save": {
+                    "type": "boolean",
+                    "description": "False (the default) only shows how the form "
+                    "would stand; true saves it.",
+                },
+            }
         if operation == "update":
             return {
                 "ids": ids,
@@ -720,6 +772,54 @@ class AiTool(models.Model):
                 },
             }
         return {"ids": ids}
+
+    def _orm_cfg_lines_property(self, name, info):
+        """The operations on the lines of a one2many field."""
+        return {
+            "type": "array",
+            "description": f"{info['string']}: the lines ({info['relation']}). "
+            "A list of operations, applied in order, each an object with ONE key: "
+            '{"add": {field: value, ...}} creates a line; '
+            '{"edit": {"id": <line id>, "values": {field: value, ...}}} changes '
+            'one; {"remove": <line id>} removes one. Lines are never given as a '
+            "plain list of values, and the values go inside add or values, not "
+            "next to it. The lines already there are not repeated: only say what "
+            "changes. Their ids and the fields a line takes are in the read of the "
+            "form (lines and line_fields); relations take ids, found with the "
+            f"find function as '{name}.<field>': never invent an id, look the "
+            "record up by its name first. A line is complete when its "
+            "required fields are set: the form fills the rest (price, taxes...) "
+            "and tells it back, so check it before saving.",
+            "examples": [
+                [{"add": {"name": "A line"}}, {"edit": {"id": 7, "values": {}}}],
+                [{"remove": 7}],
+            ],
+            "items": {
+                "type": "object",
+                "properties": {
+                    "add": {
+                        "type": "object",
+                        "description": "A new line: its field values.",
+                    },
+                    "edit": {
+                        "type": "object",
+                        "description": "A line to change: id and values.",
+                        "properties": {
+                            "id": {"type": "integer"},
+                            "values": {"type": "object"},
+                        },
+                        "required": ["id", "values"],
+                    },
+                    "remove": {
+                        "type": "integer",
+                        "description": "Id of the line to remove.",
+                    },
+                },
+                "additionalProperties": False,
+                "minProperties": 1,
+                "maxProperties": 1,
+            },
+        }
 
     def _orm_cfg_aggregate_properties(self, tool, infos, scope):
         orm = self.env["ai.tool.orm"].sudo()
@@ -810,7 +910,7 @@ class AiTool(models.Model):
         return {
             "input": self._orm_cfg_properties("read"),
             "required": ["ids"],
-            "output": {"records": OBJECT_LIST},
+            "output": {"records": OBJECT_LIST, "filtered": {"type": "boolean"}},
         }
 
     @aitool(function="_ai_orm_cfg_create_schema", need="write")
@@ -859,6 +959,116 @@ class AiTool(models.Model):
                 "opens": {"type": "array", "items": {"type": "string"}},
             },
         }
+
+    @aitool(
+        function="_ai_orm_cfg_form_read_schema",
+        need="read",
+        suffix="_read",
+        also=[
+            "_ai_orm_cfg_form_fill",
+            "_ai_orm_cfg_form_find",
+            "_ai_orm_cfg_form_press",
+        ],
+        description=lambda tool: f"{tool.description} Opens the form of a record, "
+        "or of a new one, as the screen shows it: the fields that can be seen "
+        "now, their values, which are required and which are locked"
+        + (", and the buttons it offers" if tool.sudo().orm_buttons else "")
+        + ". What the screen shows depends on the state of the record, so read "
+        "it again after a change.",
+    )
+    def _ai_orm_cfg_form(self, **kwargs):
+        return self._orm_cfg_run("form_read", kwargs)
+
+    def _ai_orm_cfg_form_read_schema(self):
+        return {
+            "input": self._orm_cfg_properties("form_read"),
+            "required": [],
+            "output": {
+                "id": {"type": ["integer", "null"]},
+                "fields": OBJECT_LIST,
+                "buttons": OBJECT_LIST,
+            },
+        }
+
+    @aitool(
+        function="_ai_orm_cfg_form_fill_schema",
+        need="write",
+        suffix="_fill",
+        description=lambda tool: f"{tool.description} Fills the form as a person "
+        "would on the screen: the changes it makes by itself (defaults, onchanges) "
+        "are applied and told back. The lines of a one2many field are changed with "
+        "operations (add, edit, remove), not with a list of values. The ids of "
+        "related records (customer, product, taxes...) are never guessed: look "
+        "them up first with the find function. "
+        "By default nothing is saved: it shows how the "
+        "form would stand, so check it and then call again with save set to true.",
+    )
+    def _ai_orm_cfg_form_fill(self, **kwargs):
+        return self._orm_cfg_run("form_fill", kwargs)
+
+    def _ai_orm_cfg_form_fill_schema(self):
+        return {
+            "input": self._orm_cfg_properties("form_fill"),
+            "required": [],
+            "output": {
+                "saved": {"type": "boolean"},
+                "record": {"type": "object"},
+                "id": {"type": ["integer", "null"]},
+                "fields": OBJECT_LIST,
+                "buttons": OBJECT_LIST,
+                "not_written": {"type": "array", "items": {"type": "string"}},
+            },
+        }
+
+    @aitool(
+        function="_ai_orm_cfg_form_find_schema",
+        need="read",
+        suffix="_find",
+        description=lambda tool: f"{tool.description} Looks for the records a "
+        "relational field of the form can take (a customer, the taxes of a "
+        "line...) by name, to give their ids to the fill.",
+    )
+    def _ai_orm_cfg_form_find(self, **kwargs):
+        return self._orm_cfg_run("form_find", kwargs)
+
+    def _ai_orm_cfg_form_find_schema(self):
+        return {
+            "input": self._orm_cfg_properties("form_find"),
+            "required": ["field"],
+            "output": {"records": OBJECT_LIST, "filtered": {"type": "boolean"}},
+        }
+
+    @aitool(
+        function="_ai_orm_cfg_form_press_schema",
+        need="method",
+        suffix="_press",
+        description=lambda tool: f"{tool.description} Presses a button of the "
+        "form of a record, only if the screen shows it for the record as it "
+        "stands. Save the form first if it has changes. A button that opens a "
+        "window does nothing by itself: the answer says which one it opens.",
+    )
+    def _ai_orm_cfg_form_press(self, **kwargs):
+        return self._orm_cfg_run("form_press", kwargs)
+
+    def _ai_orm_cfg_form_press_schema(self):
+        return {
+            "input": self._orm_cfg_properties("form_press"),
+            "required": ["record_id", "button"],
+            "output": {
+                "ran": OBJECT_LIST,
+                "opens": {"type": "array", "items": {"type": "string"}},
+            },
+        }
+
+    def _ai_function_enabled(self, method):
+        # The buttons are an option of the form.
+        if method == "_ai_orm_cfg_form_press":
+            return bool(self.sudo().orm_buttons)
+        if method == "_ai_orm_cfg_form_find":
+            orm = self.env["ai.tool.orm"].sudo()
+            model = self.env[self.sudo().orm_model_id.model].sudo()
+            return bool(orm._orm_form_links(model, self._orm_scope()))
+        return super()._ai_function_enabled(method)
 
     @aitool(function="_ai_orm_cfg_delete_schema", need="delete")
     def _ai_orm_cfg_delete(self, **kwargs):

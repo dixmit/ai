@@ -7,17 +7,18 @@ from collections import namedtuple
 from contextlib import contextmanager
 from decimal import Decimal
 
+from lxml import etree
 from psycopg2 import IntegrityError
 
 from odoo import Command, api, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.fields import Domain
 from odoo.tools import mute_logger
 from odoo.tools.safe_eval import safe_eval
 
 # Importing the test framework in a running server logs an error: mute it.
 with mute_logger("odoo.tests.common"):
-    from odoo.tests.form import Form
+    from odoo.tests.form import Form, O2MForm
 
 # Records one call may return, and may change.
 DEFAULT_LIMIT = 50
@@ -58,11 +59,14 @@ RELATIONAL = {"many2one", "one2many", "many2many"}
 # record it reaches must match, and the most records it returns.
 # For an aggregate it also has the fields it may measure (None: any number), the
 # functions it may use and the fewest records a group needs to be shown.
+# For a form it also says whether the buttons of the screen may be pressed.
 Scope = namedtuple(
     "Scope",
-    ["fields", "domain", "limit", "measures", "functions", "min_group"],
-    defaults=(None, None, 0),
+    ["fields", "domain", "limit", "measures", "functions", "min_group", "buttons"],
+    defaults=(None, None, 0, False),
 )
+# What a person does on the lines of a form, and what it needs on their model.
+LINE_OPERATIONS = {"add": "create", "edit": "write", "remove": "unlink"}
 FUNCTIONS = ("sum", "avg", "min", "max")
 GRANULARITIES = ("day", "week", "month", "quarter", "year")
 MEASURE_TYPES = ("integer", "float", "monetary")
@@ -670,6 +674,17 @@ class AiToolOrm(models.AbstractModel):
         return {"deleted": deleted}
 
     @api.model
+    def _orm_is_runnable(self, model, name):
+        """Whether ``name`` is a public method of the model that tools may run: not
+        one every model has (``write``, ``unlink``...), they have tools of their own."""
+        return bool(
+            name
+            and not name.startswith("_")
+            and callable(getattr(model, name, None))
+            and not callable(getattr(models.BaseModel, name, None))
+        )
+
+    @api.model
     def _orm_method_records(
         self, scope, model_name, /, ids=None, method=None, **kwargs
     ):
@@ -679,7 +694,7 @@ class AiToolOrm(models.AbstractModel):
         target = self._orm_model(model_name, "write")
         found = self._orm_records(target, self._clean_ids(ids), "write", scope)
         for record in found:
-            self._orm_check_button(record, method)
+            self._orm_check_button(record, method, scope)
         opens = []
         with self._orm_guard():
             for record in found:
@@ -693,12 +708,12 @@ class AiToolOrm(models.AbstractModel):
         return result
 
     @api.model
-    def _orm_check_button(self, record, method):
+    def _orm_check_button(self, record, method, scope=None):
         """The method is not a button the form hides for this record."""
-        form, _model = self._orm_open_form(record._name, record.id, "write")
+        form, _model = self._orm_open_form(scope, record._name, record.id, "write")
         buttons = [
             node
-            for node in form._view["tree"].iter("button")
+            for node in self._orm_form_button_nodes(form)
             if node.get("type") == "object" and node.get("name") == method
         ]
         if buttons and all(self._orm_button_hidden(form, node) for node in buttons):
@@ -710,6 +725,27 @@ class AiToolOrm(models.AbstractModel):
                     record=record.display_name,
                 )
             )
+
+    @api.model
+    def _orm_form_button_nodes(self, form):
+        """The buttons of the form itself, not those of the views of its lines: they
+        are pressed on the lines, and their conditions look at those."""
+        return form._view["tree"].xpath(".//button[not(ancestor::field)]")
+
+    @api.model
+    def _orm_form_buttons(self, form):
+        """``{method: label}`` of the object buttons the screen shows as it stands."""
+        buttons = {}
+        for node in self._orm_form_button_nodes(form):
+            name = node.get("name")
+            if (
+                node.get("type") == "object"
+                and name
+                and name not in buttons
+                and not self._orm_button_hidden(form, node)
+            ):
+                buttons[name] = node.get("string") or name
+        return buttons
 
     @api.model
     def _orm_button_hidden(self, form, button):
@@ -730,7 +766,7 @@ class AiToolOrm(models.AbstractModel):
     # ------------------------------------------------------------------
 
     @api.model
-    def _orm_open_form(self, model_name, record_id, operation):
+    def _orm_open_form(self, scope, model_name, record_id, operation):
         """``(form, model)`` of the record, or of a new one when there is no id."""
         if record_id in (None, False):
             model = self._orm_model(model_name, "create")
@@ -739,26 +775,39 @@ class AiToolOrm(models.AbstractModel):
             if not isinstance(record_id, int) or isinstance(record_id, bool):
                 raise UserError(self.env._("record_id must be the id of a record."))
             model = self._orm_model(model_name, operation)
-            record = self._orm_records(model, [record_id], operation)
+            record = self._orm_records(model, [record_id], operation, scope)
         try:
             return Form(record), model
         except AssertionError as error:
             raise UserError(
-                self.env._("This screen cannot be opened here: %s", error)
+                self.env._(
+                    "The form of %(model)s cannot be opened: %(error)s",
+                    model=model._name,
+                    error=error,
+                )
             ) from error
 
     @api.model
-    def _orm_form_fields(self, form, model):
-        """``{name: description}`` of the fields the screen shows, as it stands."""
-        readable = self._orm_fields(model)
-        writable = self._orm_fields(model, "write")
+    def _orm_form_fields(self, form, model, scope=None, lines=None):
+        """``{name: description}`` of the fields the screen shows, as it stands.
+        ``lines`` says what to do with the one2many fields: ``None`` leaves them
+        out, ``False`` lists them and ``True`` lists them with their lines."""
+        readable = self._orm_fields(model, scope=scope)
+        writable = self._orm_fields(model, "write", scope)
         entries = {}
         for name, info in readable.items():
             if (
                 name not in form._view["fields"]
-                or info["type"] == "one2many"
                 or form._get_modifier(name, "invisible")
+                or form._get_modifier(name, "column_invisible")
             ):
+                continue
+            if info["type"] == "one2many":
+                entry = lines is not None and self._orm_form_lines(
+                    form, model, name, info, lines
+                )
+                if entry:
+                    entries[name] = entry
                 continue
             value = form._values[name]
             if info["type"] == "many2one":
@@ -788,6 +837,51 @@ class AiToolOrm(models.AbstractModel):
         return entries
 
     @api.model
+    def _orm_form_lines(self, form, model, name, info, with_lines):
+        """The one2many field as the screen has it: whether it can be changed and,
+        with ``with_lines``, its lines and the fields they take. ``None`` if the
+        tools cannot reach the model of the lines."""
+        try:
+            line_model = self._orm_model(info["relation"])
+        except (UserError, AccessError):
+            return None
+        restrictions = self.env["ai.tool.orm.restriction"]
+        entry = {
+            "name": name,
+            "label": info["string"],
+            "type": "one2many",
+            "relation": info["relation"],
+        }
+        if (
+            restrictions._field_level(model._name, name) != "full"
+            or restrictions._model_level(info["relation"]) != "full"
+            or info.get("readonly")
+            or form._get_modifier(name, "readonly")
+        ):
+            entry["locked"] = True
+        if not with_lines:
+            return entry
+        proxy = form[name]
+        rows = []
+        for index, line_id in enumerate(proxy.ids):
+            shown = self._orm_form_fields(O2MForm(proxy, index), line_model)
+            row = {
+                "id": line_id if isinstance(line_id, int) else None,
+                "values": {key: item["value"] for key, item in shown.items()},
+            }
+            locked = [key for key, item in shown.items() if item.get("locked")]
+            if locked:
+                row["locked"] = locked
+            rows.append(row)
+        entry["lines"] = rows
+        if not entry.get("locked"):
+            new = self._orm_form_fields(O2MForm(proxy), line_model).values()
+            entry["line_fields"] = [
+                {key: item[key] for key in item if key != "value"} for item in new
+            ]
+        return entry
+
+    @api.model
     def _orm_related_names(self, relation, ids):
         """The records as id and name, as ``read`` gives them."""
         return [
@@ -810,12 +904,16 @@ class AiToolOrm(models.AbstractModel):
         return self._orm_records(self._orm_model(info["relation"]), ids)
 
     @api.model
-    def _orm_form_set(self, form, model, values):
+    def _orm_form_set(self, form, model, values, scope=None, lines=None):
         """Set the values in the order given: the onchange of one can open or
-        change another."""
-        writable = self._orm_fields(model, "write")
+        change another. A one2many field takes the operations on its lines."""
+        values = {} if values is None else values
+        if not isinstance(values, dict):
+            raise UserError(self.env._("values must be an object with the fields."))
+        writable = self._orm_fields(model, "write", scope)
         for name, value in values.items():
-            entry = self._orm_form_fields(form, model).get(name)
+            # Looked at again for each value: the one before can open or lock it.
+            entry = self._orm_form_fields(form, model, scope, lines).get(name)
             if not entry or entry.get("locked"):
                 raise UserError(
                     self.env._(
@@ -828,7 +926,10 @@ class AiToolOrm(models.AbstractModel):
                     )
                 )
             try:
-                form[name] = self._orm_form_value(name, writable[name], value)
+                if entry["type"] == "one2many":
+                    self._orm_form_set_lines(form, name, value)
+                else:
+                    form[name] = self._orm_form_value(name, writable[name], value)
             except (AssertionError, ValueError) as error:
                 raise UserError(
                     self.env._(
@@ -839,7 +940,54 @@ class AiToolOrm(models.AbstractModel):
                 ) from error
 
     @api.model
-    def _orm_form_save(self, form, model):
+    def _orm_form_set_lines(self, form, name, operations):
+        """Apply to the lines what a person does on the screen: add a line, change
+        one by its id or remove it."""
+        relation = form._view["fields"][name]["relation"]
+        if not isinstance(operations, list):
+            raise UserError(
+                self.env._("The lines of %s are a list of operations.", name)
+            )
+        proxy = form[name]
+        for operation in operations:
+            if not isinstance(operation, dict) or len(operation) != 1:
+                raise UserError(
+                    self.env._(
+                        "Each operation on the lines is an object with ONE key: "
+                        '{"add": {values}}, {"edit": {"id": n, "values": {values}}} '
+                        'or {"remove": n}.'
+                    )
+                )
+            [(kind, arg)] = operation.items()
+            if kind not in LINE_OPERATIONS:
+                raise UserError(self.env._("%s is not an operation on lines.", kind))
+            line_model = self._orm_model(relation, LINE_OPERATIONS[kind])
+            if kind == "add":
+                with proxy.new() as line:
+                    self._orm_form_set(line, line_model, arg)
+                continue
+            if kind == "edit" and not isinstance(arg, dict):
+                raise UserError(self.env._("edit takes the id and the values."))
+            index = self._orm_line_index(
+                proxy, arg.get("id") if kind == "edit" else arg
+            )
+            if kind == "remove":
+                proxy.remove(index)
+            else:
+                with proxy.edit(index) as line:
+                    self._orm_form_set(line, line_model, arg.get("values"))
+
+    @api.model
+    def _orm_line_index(self, proxy, line_id):
+        ids = proxy.ids
+        if isinstance(line_id, bool) or line_id not in ids:
+            raise UserError(
+                self.env._("There is no line with the id %s in the form.", line_id)
+            )
+        return ids.index(line_id)
+
+    @api.model
+    def _orm_form_save(self, form, model, scope=None):
         """Save the form: ``(record, names the tools did not write)``."""
         try:
             changes = form._get_save_values()
@@ -849,17 +997,19 @@ class AiToolOrm(models.AbstractModel):
             ) from error
         # A new record's form carries every field, defaults and onchanges included.
         # What the tools may not write is left to the defaults of the model, as
-        # create_records leaves it, and told. Lines are not written by the tools.
+        # create_records leaves it, and told, and so is what the tool does not list.
         restrictions = self.env["ai.tool.orm.restriction"]
         values, dropped = {}, []
         for name, value in changes.items():
-            if (
-                restrictions._field_level(model._name, name) == "full"
-                and model._fields[name].type != "one2many"
-            ):
-                values[name] = value
-            else:
+            listed = not scope or scope.fields is None or name in scope.fields
+            if restrictions._field_level(model._name, name) != "full" or not listed:
                 dropped.append(name)
+            elif model._fields[name].type == "one2many":
+                value = self._orm_form_commands(model._fields[name], value, dropped)
+                if value:
+                    values[name] = value
+            else:
+                values[name] = value
         record = form._record
         if values or not record:
             with self._orm_guard():
@@ -869,32 +1019,60 @@ class AiToolOrm(models.AbstractModel):
         return record, dropped
 
     @api.model
-    def _orm_read_form(self, model_name, /, record_id=None, **kwargs):
-        self._orm_no_extra(kwargs)
-        form, model = self._orm_open_form(model_name, record_id, "read")
-        entries = self._orm_form_fields(form, model)
-        return {
-            "id": form._record.id or None,
-            "fields": list(entries.values()),
-        }
+    def _orm_form_commands(self, field, commands, dropped):
+        """The commands on the lines, without the fields the tools may not write: a
+        line is left to its defaults, as a record is."""
+        restrictions = self.env["ai.tool.orm.restriction"]
+        relation = field.comodel_name
+        if restrictions._model_level(relation) != "full":
+            dropped.append(field.name)
+            return []
+        line_fields = self.env[relation]._fields
+        clean = []
+        for command in commands:
+            if command[0] in (Command.CREATE, Command.UPDATE):
+                values = {
+                    key: value
+                    for key, value in command[2].items()
+                    if restrictions._field_level(relation, key) == "full"
+                    and line_fields[key].type != "one2many"
+                }
+                dropped += [f"{field.name}.{k}" for k in command[2] if k not in values]
+                command = (*command[:2], values)
+            clean.append(command)
+        return clean
 
     @api.model
-    def _orm_fill_form(
-        self, model_name, /, record_id=None, values=None, save=False, **kwargs
+    def _orm_form_state(self, form, model, scope):
+        """What the screen shows: its fields and, if the tool may press them, the
+        buttons it offers."""
+        state = {
+            "id": form._record.id or None,
+            "fields": list(self._orm_form_fields(form, model, scope, True).values()),
+        }
+        if scope and scope.buttons:
+            state["buttons"] = [
+                {"name": name, "label": label}
+                for name, label in self._orm_form_buttons(form).items()
+            ]
+        return state
+
+    @api.model
+    def _orm_form_read(self, scope, model_name, /, record_id=None, **kwargs):
+        self._orm_no_extra(kwargs)
+        form, model = self._orm_open_form(scope, model_name, record_id, "read")
+        return self._orm_form_state(form, model, scope)
+
+    @api.model
+    def _orm_form_fill(
+        self, scope, model_name, /, record_id=None, values=None, save=False, **kwargs
     ):
         self._orm_no_extra(kwargs)
-        if not isinstance(values or {}, dict):
-            raise UserError(self.env._("values must be an object with the fields."))
-        form, model = self._orm_open_form(model_name, record_id, "write")
-        self._orm_form_set(form, model, values or {})
-        entries = self._orm_form_fields(form, model)
+        form, model = self._orm_open_form(scope, model_name, record_id, "write")
+        self._orm_form_set(form, model, values, scope, False)
         if not save:
-            return {
-                "saved": False,
-                "id": form._record.id or None,
-                "fields": list(entries.values()),
-            }
-        record, dropped = self._orm_form_save(form, model)
+            return {"saved": False, **self._orm_form_state(form, model, scope)}
+        record, dropped = self._orm_form_save(form, model, scope)
         result = {
             "saved": True,
             "record": {"id": record.id, "name": record.display_name},
@@ -902,3 +1080,158 @@ class AiToolOrm(models.AbstractModel):
         if dropped:
             result["not_written"] = dropped
         return result
+
+    @api.model
+    def _orm_screen_fields(self, model):
+        """The fields the form view of the model has, ``{name: names}``: for a
+        one2many field, those of its lines, taken as the form engine does: from the
+        list if it is editable and from the form otherwise."""
+        arch = model.get_views([(False, "form")])["views"]["form"]["arch"]
+        screen = {}
+        for node in etree.fromstring(arch).xpath("//field[not(ancestor::field)]"):
+            name = node.get("name")
+            screen[name] = set()
+            field = model._fields[name]
+            if field.type != "one2many":
+                continue
+            if node.get("invisible") in ("1", "True", "true"):
+                continue
+            views = {view.tag: view for view in node.xpath("./*[descendant::field]")}
+            for view_type in ("list", "form"):
+                if view_type not in views:
+                    comodel = self.env[field.comodel_name]
+                    arch = comodel.get_views([(False, view_type)])["views"][view_type]
+                    views[view_type] = etree.fromstring(arch["arch"])
+            mode = next(
+                (m for m in node.get("mode", "list").split(",") if m != "form"), "list"
+            )
+            if not (mode == "list" and views["list"].get("editable")):
+                mode = "form"
+            screen[name] = {f.get("name") for f in views[mode].xpath(".//field")}
+        return screen
+
+    @api.model
+    def _orm_form_links(self, model, scope=None):
+        """``{path: description}`` of the relational fields a form can fill: its
+        own and, as ``lines.field``, those of its lines."""
+        restrictions = self.env["ai.tool.orm.restriction"]
+        screen = self._orm_screen_fields(model)
+        links = {
+            name: info
+            for name, info in self._orm_fields(model, "write", scope).items()
+            if info["type"] in ("many2one", "many2many") and name in screen
+        }
+        for name, info in self._orm_fields(model, scope=scope).items():
+            if (
+                info["type"] != "one2many"
+                or name not in screen
+                or info.get("readonly")
+                or restrictions._field_level(model._name, name) != "full"
+            ):
+                continue
+            try:
+                line_model = self._orm_model(info["relation"], "write")
+            except (UserError, AccessError):
+                continue
+            for sub, sub_info in self._orm_fields(line_model, "write").items():
+                if sub_info["type"] in ("many2one", "many2many") and (
+                    sub in screen[name]
+                ):
+                    links[f"{name}.{sub}"] = sub_info
+        return links
+
+    @api.model
+    def _orm_form_domain(self, form, path):
+        """The domain the screen puts on the relational field ``path`` (``line.field``
+        for the field of a line), for the form as it stands: that of its view or, if
+        it has none, that of the field. ``None`` if it cannot be worked out."""
+        name = path
+        if "." in path:
+            line, name = path.split(".")
+            if line not in form._view["fields"]:
+                raise UserError(
+                    self.env._("The screen does not have the field %s.", line)
+                )
+            form = O2MForm(form[line])
+        if name not in form._view["fields"]:
+            raise UserError(self.env._("The screen does not have the field %s.", path))
+        info = form._view["fields"][name]
+        tree = form._view["tree"]
+        level = tree.xpath("count(ancestor::field)")
+        nodes = tree.xpath(
+            f".//field[@name='{name}'][@domain][count(ancestor::field) = {level}]"
+        )
+        domain = nodes[0].get("domain") if nodes else info.get("domain")
+        if not isinstance(domain, str):
+            return domain or []
+        try:
+            return safe_eval(domain, form._get_eval_context())
+        except (NameError, KeyError, ValueError, TypeError, AttributeError):
+            return None
+
+    @api.model
+    def _orm_form_find(
+        self,
+        scope,
+        model_name,
+        /,
+        field=None,
+        query=None,
+        limit=None,
+        record_id=None,
+        values=None,
+        **kwargs,
+    ):
+        """The records a relational field of the form can take, found by name and
+        within the domain the screen gives them for the form as it stands (with the
+        ``values`` set first, as ``fill`` does)."""
+        self._orm_no_extra(kwargs)
+        model = self._orm_model(model_name, "write")
+        info = self._orm_form_links(model, scope).get(field)
+        if not info:
+            raise UserError(
+                self.env._(
+                    "The form has no field %s to look records for. Give the field "
+                    "in the argument field, and the text in query: they are not "
+                    "part of values, which are fields of the record to set first.",
+                    field,
+                )
+            )
+        if query is not None and not isinstance(query, str):
+            raise UserError(self.env._("query must be a text."))
+        comodel = self._orm_model(info["relation"])
+        form, model = self._orm_open_form(scope, model_name, record_id, "write")
+        self._orm_form_set(form, model, values, scope, False)
+        domain = self._orm_form_domain(form, field)
+        found = comodel.name_search(
+            query or "", domain or [], limit=self._clean_limit(limit, scope=scope)
+        )
+        result = {"records": [{"id": id_, "name": name} for id_, name in found]}
+        if domain is None:
+            result["filtered"] = False
+        return result
+
+    @api.model
+    def _orm_form_press(
+        self, scope, model_name, /, record_id=None, button=None, **kwargs
+    ):
+        """Press a button of the form of a record, if the screen shows it."""
+        self._orm_no_extra(kwargs)
+        if not scope or not scope.buttons:
+            raise UserError(self.env._("This tool does not press buttons."))
+        if not isinstance(record_id, int) or isinstance(record_id, bool):
+            raise UserError(self.env._("record_id must be the id of a record."))
+        form, model = self._orm_open_form(scope, model_name, record_id, "write")
+        if not self._orm_is_runnable(model, button) or button not in (
+            self._orm_form_buttons(form)
+        ):
+            raise UserError(
+                self.env._(
+                    "The screen does not show the button %(button)s on this record "
+                    "as it stands. Read the form to see its buttons.",
+                    button=button,
+                )
+            )
+        return self._orm_method_records(
+            scope, model_name, ids=[record_id], method=button
+        )

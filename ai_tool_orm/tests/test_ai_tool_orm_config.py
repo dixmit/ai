@@ -98,18 +98,31 @@ class TestAiToolOrmConfig(TransactionCase):
             "delete",
             "aggregate",
             "method",
+            "form",
         ):
             tool = self.make(
-                operation, name=f"cfg_{operation}", orm_method="address_get"
+                operation,
+                name=f"cfg_{operation}",
+                orm_method="address_get",
+                orm_buttons=True,
             )
-            definition = tool._get_tool_definition()
-            self.assertEqual(definition["name"], f"cfg_{operation}")
-            for key in ("inputSchema", "outputSchema"):
-                with self.subTest(operation=operation, schema=key):
-                    self.assertLessEqual(
-                        set(_schema_types(definition[key])), JSON_TYPES
-                    )
-            self.assertNotIn("model", definition["inputSchema"]["properties"])
+            definitions = tool._get_tool_definitions()
+            names = [f"cfg_{operation}"]
+            if operation == "form":
+                names = [
+                    "cfg_form_read",
+                    "cfg_form_fill",
+                    "cfg_form_find",
+                    "cfg_form_press",
+                ]
+            self.assertEqual([d["name"] for d in definitions], names)
+            for definition in definitions:
+                for key in ("inputSchema", "outputSchema"):
+                    with self.subTest(name=definition["name"], schema=key):
+                        self.assertLessEqual(
+                            set(_schema_types(definition[key])), JSON_TYPES
+                        )
+                self.assertNotIn("model", definition["inputSchema"]["properties"])
 
     def test_constraints(self):
         wrong = [
