@@ -3,6 +3,8 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import datetime
+import io
+import logging
 from collections import namedtuple
 from contextlib import contextmanager
 from decimal import Decimal
@@ -13,13 +15,22 @@ from psycopg2 import IntegrityError
 from odoo import Command, api, models
 from odoo.exceptions import AccessError, UserError
 from odoo.fields import Domain
-from odoo.tools import mute_logger
+from odoo.tools import html2plaintext, mute_logger
 from odoo.tools.safe_eval import safe_eval
 
 # Importing the test framework in a running server logs an error: mute it.
 with mute_logger("odoo.tests.common"):
     from odoo.tests.form import Form, O2MForm
 
+try:
+    from pdfminer.high_level import extract_text
+except ImportError:
+    extract_text = None
+
+_logger = logging.getLogger(__name__)
+
+# Characters of the text of each attached file in an answer.
+MAX_FILE_TEXT = 20000
 # Records one call may return, and may change.
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 200
@@ -62,8 +73,18 @@ RELATIONAL = {"many2one", "one2many", "many2many"}
 # For a form it also says whether the buttons of the screen may be pressed.
 Scope = namedtuple(
     "Scope",
-    ["fields", "domain", "limit", "measures", "functions", "min_group", "buttons"],
-    defaults=(None, None, 0, False),
+    [
+        "fields",
+        "domain",
+        "limit",
+        "measures",
+        "functions",
+        "min_group",
+        "buttons",
+        "attachments",
+        "messages",
+    ],
+    defaults=(None, None, 0, False, False, False),
 )
 # What a person does on the lines of a form, and what it needs on their model.
 LINE_OPERATIONS = {"add": "create", "edit": "write", "remove": "unlink"}
@@ -1235,3 +1256,172 @@ class AiToolOrm(models.AbstractModel):
         return self._orm_method_records(
             scope, model_name, ids=[record_id], method=button
         )
+
+    # ------------------------------------------------------------------
+    # Attachments and messages of a form
+    # ------------------------------------------------------------------
+
+    def _orm_form_record(self, scope, model_name, record_id, operation="read"):
+        """The record of a form tool, if the person and the tool reach it."""
+        if not isinstance(record_id, int) or isinstance(record_id, bool):
+            raise UserError(self.env._("record_id must be the id of a record."))
+        model = self._orm_model(model_name, operation)
+        return self._orm_records(model, [record_id], operation, scope)
+
+    @api.model
+    def _orm_form_attachments(
+        self, scope, model_name, /, record_id=None, attachment_id=None, **kwargs
+    ):
+        self._orm_no_extra(kwargs)
+        if not scope or not scope.attachments:
+            raise UserError(self.env._("This tool does not read attachments."))
+        record = self._orm_form_record(scope, model_name, record_id)
+        domain = [("res_model", "=", record._name), ("res_id", "=", record.id)]
+        if attachment_id:
+            domain.append(("id", "=", attachment_id))
+        result = []
+        for attachment in self.env["ir.attachment"].search(domain, limit=scope.limit):
+            text = self._orm_attachment_text(attachment)
+            result.append(
+                {
+                    "id": attachment.id,
+                    "name": attachment.name,
+                    "mimetype": attachment.mimetype,
+                    "size": attachment.file_size,
+                    "text": text[:MAX_FILE_TEXT],
+                    "truncated": len(text) > MAX_FILE_TEXT,
+                }
+            )
+        return {"attachments": result}
+
+    def _orm_attachment_text(self, attachment):
+        """Text of the file, as the AI cannot read its binary content. Empty when
+        there is none to read, as in images or scanned PDFs."""
+        mimetype = attachment.mimetype or ""
+        if mimetype == "application/pdf" and extract_text:
+            try:
+                return extract_text(io.BytesIO(attachment.raw or b"")).strip()
+            except Exception:
+                # A broken or encrypted file must not hide the other ones.
+                _logger.warning("Cannot read attachment %s", attachment.id)
+                return ""
+        if mimetype.startswith("text/") or mimetype.endswith(("/xml", "+xml")):
+            return (attachment.raw or b"").decode(errors="replace")
+        return ""
+
+    @api.model
+    def _orm_form_messages(
+        self, scope, model_name, /, record_id=None, limit=None, offset=0, **kwargs
+    ):
+        self._orm_no_extra(kwargs)
+        if not scope or not scope.messages:
+            raise UserError(self.env._("This tool does not handle messages."))
+        record = self._orm_form_record(scope, model_name, record_id)
+        if not all(
+            isinstance(each, int) and each >= 0 for each in (limit or 0, offset or 0)
+        ):
+            raise UserError(self.env._("limit and offset must be positive numbers."))
+        limit = min(limit or scope.limit, scope.limit)
+        # Messages without a body only track values, maybe of hidden fields.
+        messages = self.env["mail.message"].search(
+            [
+                ("model", "=", record._name),
+                ("res_id", "=", record.id),
+                ("message_type", "!=", "user_notification"),
+                ("body", "not in", [False, ""]),
+            ],
+            order="id desc",
+            limit=limit + 1,
+            offset=offset or 0,
+        )
+        note = self.env.ref("mail.mt_note")
+        result = []
+        # The newest ones are taken, and told in the order they were written.
+        for message in messages[:limit][::-1]:
+            body = html2plaintext(message.body)
+            result.append(
+                {
+                    "id": message.id,
+                    "date": message.date.isoformat(),
+                    "author": message.author_id.display_name
+                    or message.email_from
+                    or "",
+                    "internal": message.subtype_id == note,
+                    "subject": message.subject or "",
+                    "body": body[:MAX_TEXT],
+                    "truncated": len(body) > MAX_TEXT,
+                }
+            )
+        return {"messages": result, "has_more": len(messages) > limit}
+
+    @api.model
+    def _orm_form_templates(self, scope, model_name, /, record_id=None, **kwargs):
+        self._orm_no_extra(kwargs)
+        if not scope or not scope.messages:
+            raise UserError(self.env._("This tool does not handle messages."))
+        self._orm_form_record(scope, model_name, record_id)
+        templates = self.env["mail.template"].search(
+            [("model", "=", model_name)], limit=scope.limit
+        )
+        return {
+            "templates": [
+                {
+                    "id": template.id,
+                    "name": template.name or "",
+                    "subject": template.subject or "",
+                }
+                for template in templates
+            ]
+        }
+
+    @api.model
+    def _orm_form_post(
+        self,
+        scope,
+        model_name,
+        /,
+        record_id=None,
+        message=None,
+        template_id=None,
+        send=False,
+        **kwargs,
+    ):
+        self._orm_no_extra(kwargs)
+        if not scope or not scope.messages:
+            raise UserError(self.env._("This tool does not handle messages."))
+        if bool(message) == bool(template_id):
+            raise UserError(self.env._("Give either message or template_id."))
+        record = self._orm_form_record(scope, model_name, record_id, "write")
+        if message:
+            self.env["ai.tool"]._ai_post_message(message, record=record)
+            return {"posted": True}
+        template = self.env["mail.template"].search(
+            [("id", "=", template_id), ("model", "=", model_name)]
+        )
+        if not template:
+            raise UserError(
+                self.env._("There is no template %s for this model.", template_id)
+            )
+        # Only a true boolean sends: an email cannot be taken back.
+        if send is True:
+            record.message_post_with_source(
+                template, message_type="comment", subtype_xmlid="mail.mt_comment"
+            )
+            return {"posted": True}
+        return {"posted": False, **self._orm_template_preview(template, record)}
+
+    def _orm_template_preview(self, template, record):
+        """What sending the template on the record would write, and to whom."""
+        values = template._generate_template(
+            record.ids,
+            ["subject", "body_html", "email_to", "email_cc", "partner_to"],
+            recipients_allow_suggested=True,
+        )[record.id]
+        partners = self.env["res.partner"].browse(values.get("partner_ids") or [])
+        return {
+            "subject": values.get("subject") or "",
+            "body": html2plaintext(values.get("body_html") or "")[:MAX_FILE_TEXT],
+            "recipients": partners.mapped("display_name"),
+            "email_to": values.get("email_to") or "",
+            "email_cc": values.get("email_cc") or "",
+        }

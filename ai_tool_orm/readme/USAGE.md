@@ -49,6 +49,16 @@ The values of the many2one and many2many fields are ids: `<name>_find` looks for
 them by name (a customer, the taxes of a line, with `lines_field.field`) among the
 records the person can read. The tool is only offered if the form has such fields.
 
+With **Allow Attachments** the AI gets `<name>_attachments`, which gives the text of
+the PDF, XML and text files of a record (PDF needs `pdfminer.six`). Images and scans
+have no text to give.
+
+With **Allow Messages**, on models with a chatter, it gets `<name>_messages`, to
+read the emails, comments and notes of a record, `<name>_templates` and
+`<name>_post`. The latter writes an internal note, or shows the email of a template
+and sends it when called with `send`. The AI is told to ask before sending, but only
+a tool that needs approval in `ai_oca_mcp` guarantees it.
+
 With **Allow Buttons** the AI is also told the buttons of the screen
 (`type="object"`) and gets `<name>_press`, which presses one only if the screen
 shows it for the record as it stands. A button that opens a wizard does nothing by

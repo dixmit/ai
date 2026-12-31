@@ -2,7 +2,11 @@
 # Copyright 2026 ForgeFlow
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+import io
 import json
+from unittest.mock import patch
+
+from reportlab.pdfgen import canvas
 
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
@@ -562,3 +566,117 @@ class TestAiToolOrmForm(TransactionCase):
         pick = tool._ai_pick("form_with_buttons_read")
         result = pick.with_user(self.admin)._execute_tool(record_id=self.parent.id)
         self.assertEqual(result["buttons"], [])
+
+    # ------------------------------------------------------------------
+    # Attachments and messages
+    # ------------------------------------------------------------------
+
+    def _partner_tool(self, **values):
+        self.tools["res.partner"].write(
+            {"orm_attachments": True, "orm_messages": True, **values}
+        )
+        return self.env["res.partner"].create(
+            {"name": "Chatter", "email": "chatter@example.com"}
+        )
+
+    def _template(self, model="res.partner"):
+        return self.env["mail.template"].create(
+            {
+                "name": "Hello",
+                "model_id": self.env["ir.model"]._get(model).id,
+                "subject": "Hello {{ object.name }}",
+                "body_html": "<p>Body</p>",
+                "use_default_to": True,
+            }
+        )
+
+    def test_attachments_and_messages_are_off_by_default(self):
+        tool = self.tools["res.partner"]
+        for suffix in ("_attachments", "_messages", "_templates", "_post"):
+            self.assertFalse(tool._ai_pick(tool.name + suffix))
+
+    def test_messages_need_a_chatter(self):
+        tool = self.tools[MODEL]
+        tool.orm_messages = True
+        self.assertFalse(tool._ai_pick(f"{tool.name}_post"))
+
+    def test_read_attachments(self):
+        record = self._partner_tool()
+        pdf = io.BytesIO()
+        document = canvas.Canvas(pdf)
+        document.drawString(100, 700, "Total 42 EUR")
+        document.save()
+        self.env["ir.attachment"].create(
+            {
+                "name": "a.pdf",
+                "raw": pdf.getvalue(),
+                "res_model": record._name,
+                "res_id": record.id,
+            }
+        )
+        result = self.call("form_attachments", model=record._name, record_id=record.id)
+        self.assertEqual(result["attachments"][0]["text"], "Total 42 EUR")
+
+    def test_domain_limits_attachments_and_messages(self):
+        record = self._partner_tool(orm_domain="[('name', '=', 'Other')]")
+        for name, arguments in (
+            ("form_attachments", {}),
+            ("form_messages", {}),
+            ("form_templates", {}),
+            ("form_post", {"message": "No"}),
+        ):
+            with self.assertRaises(UserError):
+                self.call(name, model=record._name, record_id=record.id, **arguments)
+
+    def test_post_note(self):
+        record = self._partner_tool()
+        self.call("form_post", model=record._name, record_id=record.id, message="Note")
+        message = record.message_ids[0]
+        self.assertIn("Note", message.body)
+        self.assertEqual(message.subtype_id, self.env.ref("mail.mt_note"))
+
+    def test_read_messages(self):
+        record = self._partner_tool()
+        record.message_post(body="First")
+        record.message_post(body="Second", subtype_xmlid="mail.mt_comment")
+        arguments = {"model": record._name, "record_id": record.id}
+        result = self.call("form_messages", **arguments)
+        messages = result["messages"][-2:]
+        self.assertEqual([each["body"] for each in messages], ["First", "Second"])
+        self.assertEqual([each["internal"] for each in messages], [True, False])
+        result = self.call("form_messages", limit=1, **arguments)
+        self.assertEqual(result["messages"][0]["body"], "Second")
+        self.assertTrue(result["has_more"])
+        result = self.call("form_messages", limit=1, offset=1, **arguments)
+        self.assertEqual(result["messages"][0]["body"], "First")
+
+    def test_template_is_shown_before_sending(self):
+        record = self._partner_tool()
+        template = self._template()
+        listed = self.call("form_templates", model=record._name, record_id=record.id)
+        self.assertIn(template.id, [each["id"] for each in listed["templates"]])
+        messages = record.message_ids
+        arguments = {
+            "model": record._name,
+            "record_id": record.id,
+            "template_id": template.id,
+        }
+        result = self.call("form_post", **arguments)
+        self.assertFalse(result["posted"])
+        self.assertEqual(result["subject"], "Hello Chatter")
+        self.assertEqual(result["recipients"], ["Chatter"])
+        self.assertEqual(record.message_ids, messages)
+        with patch.object(type(self.env["mail.mail"]), "send", autospec=True):
+            self.assertTrue(self.call("form_post", send=True, **arguments)["posted"])
+        self.assertEqual((record.message_ids - messages).subject, "Hello Chatter")
+
+    def test_template_of_another_model_is_refused(self):
+        record = self._partner_tool()
+        template = self._template("res.users")
+        with self.assertRaises(UserError):
+            self.call(
+                "form_post",
+                model=record._name,
+                record_id=record.id,
+                template_id=template.id,
+            )

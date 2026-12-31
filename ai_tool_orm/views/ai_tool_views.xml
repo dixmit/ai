@@ -36,6 +36,14 @@
                                 name="orm_buttons"
                                 invisible="orm_operation != 'form'"
                             />
+                            <field
+                                name="orm_attachments"
+                                invisible="orm_operation != 'form'"
+                            />
+                            <field
+                                name="orm_messages"
+                                invisible="orm_operation != 'form'"
+                            />
                             <field name="orm_domain" />
                             <field name="orm_context" />
                         </group>

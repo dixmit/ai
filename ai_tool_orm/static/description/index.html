@@ -495,6 +495,15 @@ model and fields apply.</p>
 looks for them by name (a customer, the taxes of a line, with
 <tt class="docutils literal">lines_field.field</tt>) among the records the person can read. The tool
 is only offered if the form has such fields.</p>
+<p>With <strong>Allow Attachments</strong> the AI gets <tt class="docutils literal">&lt;name&gt;_attachments</tt>, which
+gives the text of the PDF, XML and text files of a record (PDF needs
+<tt class="docutils literal">pdfminer.six</tt>). Images and scans have no text to give.</p>
+<p>With <strong>Allow Messages</strong>, on models with a chatter, it gets
+<tt class="docutils literal">&lt;name&gt;_messages</tt>, to read the emails, comments and notes of a record,
+<tt class="docutils literal">&lt;name&gt;_templates</tt> and <tt class="docutils literal">&lt;name&gt;_post</tt>. The latter writes an internal
+note, or shows the email of a template and sends it when called with
+<tt class="docutils literal">send</tt>. The AI is told to ask before sending, but only a tool that
+needs approval in <tt class="docutils literal">ai_oca_mcp</tt> guarantees it.</p>
 <p>With <strong>Allow Buttons</strong> the AI is also told the buttons of the screen
 (<tt class="docutils literal"><span class="pre">type=&quot;object&quot;</span></tt>) and gets <tt class="docutils literal">&lt;name&gt;_press</tt>, which presses one only if
 the screen shows it for the record as it stands. A button that opens a
