@@ -101,7 +101,10 @@ class OpenaiClient(AiConnectionClient):
                         "type": "file",
                         "file": {
                             "filename": file["name"],
-                            "file_data": file["content"],
+                            # A data URL, as for the images: proxies like
+                            # LiteLLM reject the bare base64
+                            "file_data": f"data:{file['mimetype']};base64,"
+                            f"{file['content']}",
                         },
                     }
                 )
