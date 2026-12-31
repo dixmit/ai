@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Dixmit
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="view_account_journal_form" model="ir.ui.view">
+        <field name="name">account.journal.form.account_ocr</field>
+        <field name="model">account.journal</field>
+        <field name="inherit_id" ref="account.view_account_journal_form" />
+        <field name="arch" type="xml">
+            <notebook position="inside">
+                <page name="ai_ocr" string="AI Reading" invisible="type != 'purchase'">
+                    <group>
+                        <field
+                            name="ai_ocr_connection_id"
+                            options="{'no_create': True}"
+                        />
+                        <field
+                            name="ai_ocr_user_id"
+                            required="type == 'purchase' and ai_ocr_connection_id"
+                            options="{'no_create': True}"
+                        />
+                        <field name="ai_ocr_tool_ids" widget="many2many_tags" />
+                        <field name="ai_ocr_scope_id" />
+                        <field name="ai_ocr_system_prompt" />
+                    </group>
+                </page>
+            </notebook>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Dixmit
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="view_move_form" model="ir.ui.view">
+        <field name="name">account.move.form.account_ocr</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_move_form" />
+        <field name="arch" type="xml">
+            <header position="inside">
+                <field name="ai_ocr_available" invisible="1" />
+                <button
+                    name="action_ai_ocr"
+                    type="object"
+                    string="Read with AI"
+                    groups="account.group_account_invoice"
+                    invisible="not ai_ocr_available or state != 'draft' or ai_ocr_state == 'pending' or invoice_line_ids"
+                />
+                <button
+                    name="action_ai_ocr"
+                    type="object"
+                    string="Read with AI"
+                    groups="account.group_account_invoice"
+                    confirm="The bill already has lines and the AI may change them. Continue?"
+                    invisible="not ai_ocr_available or state != 'draft' or ai_ocr_state == 'pending' or not invoice_line_ids"
+                />
+            </header>
+            <sheet position="before">
+                <field name="ai_ocr_state" invisible="1" />
+                <div
+                    class="alert alert-info mb-0"
+                    role="status"
+                    invisible="ai_ocr_state != 'pending'"
+                >
+                    The AI is going to read this bill. Reload in a moment to see it.
+                </div>
+                <div
+                    class="alert alert-warning mb-0"
+                    role="alert"
+                    invisible="ai_ocr_state != 'failed' or state != 'draft'"
+                >
+                    The AI could not read this bill. See the reason in the messages.
+                </div>
+            </sheet>
+        </field>
+    </record>
+    <record id="view_account_invoice_filter" model="ir.ui.view">
+        <field name="name">account.move.search.account_ocr</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_account_invoice_filter" />
+        <field name="arch" type="xml">
+            <search position="inside">
+                <filter
+                    name="ai_ocr_pending"
+                    string="AI Reading Pending"
+                    domain="[('ai_ocr_state', '=', 'pending')]"
+                />
+                <filter
+                    name="ai_ocr_failed"
+                    string="AI Reading Failed"
+                    domain="[('ai_ocr_state', '=', 'failed')]"
+                />
+            </search>
+        </field>
+    </record>
+</odoo>

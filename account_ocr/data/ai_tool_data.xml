@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Copyright 2026 Dixmit
+     License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo noupdate="1">
+    <record id="ai_tool_vendor_bill" model="ai.tool">
+        <field name="name">ocr_vendor_bill</field>
+        <field
+            name="description"
+        >The form of a draft vendor bill or refund: read it, look for the vendor, taxes and accounts, and fill its header and lines.</field>
+        <field name="orm_operation">form</field>
+        <field name="orm_model_id" ref="account.model_account_move" />
+        <field
+            name="orm_field_ids"
+            eval="[Command.set([
+                ref('account.field_account_move__partner_id'),
+                ref('account.field_account_move__ref'),
+                ref('account.field_account_move__invoice_date'),
+                ref('account.field_account_move__invoice_date_due'),
+                ref('account.field_account_move__currency_id'),
+                ref('account.field_account_move__invoice_line_ids'),
+            ])]"
+        />
+        <field
+            name="orm_domain"
+        >[('move_type', 'in', ['in_invoice', 'in_refund']), ('state', '=', 'draft')]</field>
+    </record>
+    <record id="ai_tool_create_vendor" model="ai.tool">
+        <field name="name">create_vendor</field>
+        <field
+            name="description"
+        >Create the vendor of the bill being read, when the find tool shows none that matches. It returns the existing one if there is one. Set its id as the vendor of the bill afterwards.</field>
+        <field name="model_id" ref="base.model_res_partner" />
+        <field name="function_name">_ai_ocr_create_vendor</field>
+        <field name="kind">generic</field>
+    </record>
+    <record id="ai_tool_match_purchase_orders" model="ai.tool">
+        <field name="name">match_purchase_orders</field>
+        <field
+            name="description"
+        >Fill the vendor bill being read with the lines of its purchase orders, found by their numbers or by the total. Call it after setting the vendor and before adding lines. It returns the lines of the bill afterwards: do not add again the ones it already has.</field>
+        <field name="model_id" ref="account.model_account_move" />
+        <field name="function_name">_ai_ocr_match_purchase_orders</field>
+        <field name="kind">generic</field>
+    </record>
+    <record id="ai_tool_get_invoice_attachments" model="ai.tool">
+        <field name="name">get_invoice_attachments</field>
+        <field
+            name="description"
+        >Get the files attached to an invoice and the text inside them (PDF, XML and text files). Images and scans give no text.</field>
+        <field name="model_id" ref="account.model_account_move" />
+        <field name="function_name">_ai_ocr_get_attachments</field>
+        <field name="kind">generic</field>
+    </record>
+</odoo>
