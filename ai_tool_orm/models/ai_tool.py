@@ -65,11 +65,9 @@ FORM_RUNS = {
     "form_press": "_orm_form_press",
     "form_find": "_orm_form_find",
 }
-# What the AI is told about the ids of the records a form takes.
-FIND_FIRST = (
-    ". NEVER invent an id: use only ids the read of the form gives or the find "
-    "function returns (look the record up by its name first)."
-)
+# A selection with more values than this (time zones, languages...) is not listed
+# in the schema: the server checks the value anyway.
+MAX_ENUM = 40
 # The name of a tool is what the AI calls it by.
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 # What a configured tool never works with, as the generic ones.
@@ -580,7 +578,9 @@ class AiTool(models.Model):
             text = f"{text}. {info['help']}"[:200]
         if kind == "selection":
             values = [key for key, _label in info.get("selection") or []]
-            result = {"type": "string", "enum": values}
+            result = {"type": "string"}
+            if len(values) <= MAX_ENUM:
+                result["enum"] = values
         elif kind == "integer":
             result = {"type": "integer"}
         elif kind in ("float", "monetary"):
@@ -616,6 +616,10 @@ class AiTool(models.Model):
         scope = self._orm_scope()
         kind = "write" if operation in ("create", "update", "form_fill") else "read"
         infos = orm._orm_fields(model, kind, scope)
+        if operation == "form_fill":
+            # Only what the screen has can be set.
+            screen = orm._orm_screen_fields(model)
+            infos = {name: info for name, info in infos.items() if name in screen}
         names = list(infos)
         ids = {
             "type": "array",
@@ -669,7 +673,6 @@ class AiTool(models.Model):
             }
         if operation == "form_find":
             links = orm._orm_form_links(model, scope)
-            fill = self._orm_cfg_properties("form_fill")
             return {
                 "field": {
                     "type": "string",
@@ -692,13 +695,15 @@ class AiTool(models.Model):
                     "minimum": 1,
                     "maximum": tool.orm_limit,
                 },
-                "record_id": fill["record_id"],
+                "record_id": record_id,
+                # Not the schema of the fill again: it doubles the size of the tool.
                 "values": {
-                    **fill["values"],
+                    "type": "object",
                     "description": "OPTIONAL, usually left out. Fields of the "
-                    "record to set first, only when what can be chosen depends "
-                    "on them (the type of a document, the country...). It is "
-                    "not where field and query go. Nothing is saved.",
+                    "record to set first, as in the values of the fill, only when "
+                    "what can be chosen depends on them (the type of a document, "
+                    "the country...). It is not where field and query go. Nothing "
+                    "is saved.",
                 },
             }
         if operation == "form_press":
@@ -710,10 +715,6 @@ class AiTool(models.Model):
                 },
             }
         values = {name: self._orm_json_property(info) for name, info in infos.items()}
-        if operation == "form_fill":
-            for name, info in infos.items():
-                if info["type"] in ("many2one", "many2many"):
-                    values[name]["description"] += FIND_FIRST
         if operation == "create":
             required = [name for name, info in infos.items() if info.get("required")]
             return {
@@ -734,6 +735,7 @@ class AiTool(models.Model):
             for name, info in orm._orm_fields(model, scope=scope).items():
                 if (
                     info["type"] == "one2many"
+                    and name in screen
                     and not info.get("readonly")
                     and restrictions._field_level(model._name, name) == "full"
                     and restrictions._model_level(info["relation"]) == "full"
@@ -774,46 +776,25 @@ class AiTool(models.Model):
         return {"ids": ids}
 
     def _orm_cfg_lines_property(self, name, info):
-        """The operations on the lines of a one2many field."""
+        """The operations on the lines of a one2many field. How they are used is
+        said once, in the description of the tool: a form has several."""
         return {
             "type": "array",
-            "description": f"{info['string']}: the lines ({info['relation']}). "
-            "A list of operations, applied in order, each an object with ONE key: "
-            '{"add": {field: value, ...}} creates a line; '
-            '{"edit": {"id": <line id>, "values": {field: value, ...}}} changes '
-            'one; {"remove": <line id>} removes one. Lines are never given as a '
-            "plain list of values, and the values go inside add or values, not "
-            "next to it. The lines already there are not repeated: only say what "
-            "changes. Their ids and the fields a line takes are in the read of the "
-            "form (lines and line_fields); relations take ids, found with the "
-            f"find function as '{name}.<field>': never invent an id, look the "
-            "record up by its name first. A line is complete when its "
-            "required fields are set: the form fills the rest (price, taxes...) "
-            "and tells it back, so check it before saving.",
-            "examples": [
-                [{"add": {"name": "A line"}}, {"edit": {"id": 7, "values": {}}}],
-                [{"remove": 7}],
-            ],
+            "description": f"{info['string']}: operations on the lines "
+            f"({info['relation']}).",
             "items": {
                 "type": "object",
                 "properties": {
-                    "add": {
-                        "type": "object",
-                        "description": "A new line: its field values.",
-                    },
+                    "add": {"type": "object"},
                     "edit": {
                         "type": "object",
-                        "description": "A line to change: id and values.",
                         "properties": {
                             "id": {"type": "integer"},
                             "values": {"type": "object"},
                         },
                         "required": ["id", "values"],
                     },
-                    "remove": {
-                        "type": "integer",
-                        "description": "Id of the line to remove.",
-                    },
+                    "remove": {"type": "integer"},
                 },
                 "additionalProperties": False,
                 "minProperties": 1,
@@ -996,10 +977,17 @@ class AiTool(models.Model):
         suffix="_fill",
         description=lambda tool: f"{tool.description} Fills the form as a person "
         "would on the screen: the changes it makes by itself (defaults, onchanges) "
-        "are applied and told back. The lines of a one2many field are changed with "
-        "operations (add, edit, remove), not with a list of values. The ids of "
-        "related records (customer, product, taxes...) are never guessed: look "
-        "them up first with the find function. "
+        "are applied and told back. NEVER invent the id of a related record "
+        "(customer, product, taxes...): use only ids the read of the form gives "
+        "or the find function returns, looking the record up by its name first. "
+        "The lines of a one2many field are never a plain list of values, but "
+        "operations applied in order, each an object with ONE key: "
+        '{"add": {field: value}} creates a line, {"edit": {"id": 7, "values": '
+        '{field: value}}} changes one and {"remove": 7} removes one. Say only '
+        "what changes. The ids of the lines and the fields a line takes are in "
+        "the read of the form (lines, line_fields); find the ids of their "
+        "relations as 'lines_field.field'. A line is complete when its required "
+        "fields are set: the form fills the rest (price, taxes...). "
         "By default nothing is saved: it shows how the "
         "form would stand, so check it and then call again with save set to true.",
     )

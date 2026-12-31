@@ -445,6 +445,24 @@ class TestAiToolOrmForm(TransactionCase):
         self.assertEqual(dropped, ["child_ids.color"])
 
     # ------------------------------------------------------------------
+    # Size of the definitions: they are sent with every request
+    # ------------------------------------------------------------------
+
+    def test_definitions_do_not_repeat_themselves(self):
+        tool = self.tools["res.partner"]
+        definitions = {
+            d["name"]: d["inputSchema"]["properties"]
+            for d in tool._get_tool_definitions()
+        }
+        values = definitions[f"{tool.name}_fill"]["values"]["properties"]
+        screen = self.env["ai.tool.orm"]._orm_screen_fields(self.env["res.partner"])
+        self.assertFalse(set(values) - set(screen))
+        info = self.env["res.partner"].fields_get(["tz"])["tz"]
+        self.assertNotIn("enum", tool._orm_json_property(info))
+        self.assertNotIn("NEVER invent", json.dumps(values))
+        self.assertNotIn("properties", definitions[f"{tool.name}_find"]["values"])
+
+    # ------------------------------------------------------------------
     # Looking for what a relation takes
     # ------------------------------------------------------------------
 
