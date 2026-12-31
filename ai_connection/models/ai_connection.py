@@ -83,18 +83,31 @@ class AiConnection(models.Model):
                                 self._process_tool_call(tool, tool_call, record)
                             )
                     except Exception as e:
-                        getattr(
-                            self,
-                            f"_process_tool_call_result_{self.kind}",
-                            self._process_tool_call_result,
-                        )(
-                            tool,
-                            {
-                                "error": str(e),
-                                "type": type(e).__name__,
-                            },
-                            tool_call,
+                        messages.append(
+                            getattr(
+                                self,
+                                f"_process_tool_call_result_{self.kind}",
+                                self._process_tool_call_result,
+                            )(
+                                tool,
+                                {
+                                    "error": str(e),
+                                    "type": type(e).__name__,
+                                },
+                                tool_call,
+                            )
                         )
+                else:
+                    # Every tool call needs an answer, or the API rejects the
+                    # next request.
+                    messages.append(
+                        {
+                            "role": "tool",
+                            "name": tool_call["name"],
+                            "tool_call_id": tool_call.get("id"),
+                            "content": json.dumps({"error": "Unknown tool"}),
+                        }
+                    )
         raise UserError(
             self.env._("Iterations reached the maximum allowed (%s)", max_iterations)
         )
